@@ -8,8 +8,8 @@
         <p>Kode {{ $item->code }} · Satuan {{ $item->unit }} · Stok minimum {{ angka($item->min_stock) }} {{ $item->unit }}</p>
     </div>
     <div class="actions">
-        <a href="{{ route('movements.create', ['type' => 'masuk', 'item' => $item->id]) }}" class="btn btn-green">+ Barang Masuk</a>
-        <a href="{{ route('movements.create', ['type' => 'keluar', 'item' => $item->id]) }}" class="btn btn-red">− Barang Keluar</a>
+        <a href="{{ route('movements.create', ['type' => 'masuk', 'item' => $item->id]) }}" class="btn btn-green">@include('partials.icon', ['name' => 'in']) Barang Masuk</a>
+        <a href="{{ route('movements.create', ['type' => 'keluar', 'item' => $item->id]) }}" class="btn btn-red">@include('partials.icon', ['name' => 'out']) Barang Keluar</a>
         @if (auth()->user()->isAdmin())
             <a href="{{ route('items.edit', $item) }}" class="btn btn-light">Ubah data barang</a>
         @endif
@@ -18,8 +18,16 @@
 
 <div class="stats">
     <div @class(['stat', 'danger' => $item->stock <= 0, 'warn' => $item->stock > 0 && $item->isLow()])>
-        <div class="label">Stok saat ini</div>
-        <div class="value">{{ angka($item->stock) }} <span class="small">{{ $item->unit }}</span></div>
+        <span class="stat-icon">@include('partials.icon', ['name' => 'box'])</span>
+        <div><div class="label">Stok saat ini</div><div class="value">{{ angka($item->stock) }} <small>{{ $item->unit }}</small></div></div>
+    </div>
+    <div class="stat">
+        <span class="stat-icon">@include('partials.icon', ['name' => 'alert'])</span>
+        <div><div class="label">Stok minimum</div><div class="value">{{ angka($item->min_stock) }} <small>{{ $item->unit }}</small></div></div>
+    </div>
+    <div class="stat green">
+        <span class="stat-icon">@include('partials.icon', ['name' => 'clock'])</span>
+        <div><div class="label">Transaksi bulan ini</div><div class="value">{{ angka($card['rows']->count()) }}</div></div>
     </div>
 </div>
 

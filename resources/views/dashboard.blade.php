@@ -8,27 +8,27 @@
         <p>Saldo terkini semua barang. Barang yang perlu dipesan ulang tampil paling atas.</p>
     </div>
     <div class="actions">
-        <a href="{{ route('movements.create', 'masuk') }}" class="btn btn-green">+ Barang Masuk</a>
-        <a href="{{ route('movements.create', 'keluar') }}" class="btn btn-red">− Barang Keluar</a>
+        <a href="{{ route('movements.create', 'masuk') }}" class="btn btn-green">@include('partials.icon', ['name' => 'in']) Barang Masuk</a>
+        <a href="{{ route('movements.create', 'keluar') }}" class="btn btn-red">@include('partials.icon', ['name' => 'out']) Barang Keluar</a>
     </div>
 </div>
 
 <div class="stats">
     <a href="{{ route('dashboard') }}" class="stat">
-        <div class="label">Jumlah jenis barang</div>
-        <div class="value">{{ angka($totalItems) }}</div>
+        <span class="stat-icon">@include('partials.icon', ['name' => 'box'])</span>
+        <div><div class="label">Jumlah jenis barang</div><div class="value">{{ angka($totalItems) }}</div></div>
     </a>
     <a href="{{ route('dashboard', ['status' => 'menipis']) }}" @class(['stat', 'warn' => $lowCount > 0])>
-        <div class="label">Perlu dipesan ulang (≤ stok minimum)</div>
-        <div class="value">{{ angka($lowCount) }}</div>
+        <span class="stat-icon">@include('partials.icon', ['name' => 'alert'])</span>
+        <div><div class="label">Perlu dipesan ulang</div><div class="value">{{ angka($lowCount) }}</div></div>
     </a>
     <a href="{{ route('dashboard', ['status' => 'menipis']) }}" @class(['stat', 'danger' => $emptyCount > 0])>
-        <div class="label">Stok habis</div>
-        <div class="value">{{ angka($emptyCount) }}</div>
+        <span class="stat-icon">@include('partials.icon', ['name' => 'x'])</span>
+        <div><div class="label">Stok habis</div><div class="value">{{ angka($emptyCount) }}</div></div>
     </a>
-    <a href="{{ route('movements.index') }}" class="stat">
-        <div class="label">Transaksi dicatat hari ini</div>
-        <div class="value">{{ angka($todayCount) }}</div>
+    <a href="{{ route('movements.index') }}" class="stat green">
+        <span class="stat-icon">@include('partials.icon', ['name' => 'clock'])</span>
+        <div><div class="label">Transaksi dicatat hari ini</div><div class="value">{{ angka($todayCount) }}</div></div>
     </a>
 </div>
 

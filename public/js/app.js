@@ -85,3 +85,28 @@ document.querySelectorAll('[data-filter-rows]').forEach(function (search) {
         });
     });
 });
+
+// Sidebar: di layar lebar diciutkan jadi ikon (diingat di browser), di HP jadi laci.
+(function () {
+    var root = document.documentElement;
+    var mobile = window.matchMedia('(max-width: 992px)');
+
+    document.querySelectorAll('[data-sidebar-toggle]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            if (mobile.matches) {
+                root.classList.toggle('sb-open');
+                return;
+            }
+            var collapsed = root.classList.toggle('sb-collapsed');
+            localStorage.setItem('sidebar', collapsed ? 'collapsed' : 'open');
+        });
+    });
+
+    document.querySelectorAll('[data-sidebar-close]').forEach(function (el) {
+        el.addEventListener('click', function () { root.classList.remove('sb-open'); });
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') root.classList.remove('sb-open');
+    });
+})();
