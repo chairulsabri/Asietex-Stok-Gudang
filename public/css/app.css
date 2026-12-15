@@ -300,6 +300,7 @@ input[readonly] { background: #f1f5f9; }
 }
 .stock-info { margin-top: .4rem; font-size: .9rem; }
 .checkbox { display: flex; align-items: center; gap: .45rem; font-weight: 400; }
+.login-row { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; }
 
 .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: .4rem;
@@ -372,6 +373,7 @@ input[readonly] { background: #f1f5f9; }
 /* Halaman login */
 .guest { min-height: 100vh; }
 .login-wrap { min-height: 100vh; display: grid; grid-template-columns: 1.1fr 1fr; }
+.login-single { grid-template-columns: 1fr; }
 .login-hero {
     display: flex; flex-direction: column; justify-content: center; gap: 1.25rem;
     padding: 3rem 4rem; color: #fff;

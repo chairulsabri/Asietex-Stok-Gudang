@@ -30,7 +30,10 @@
                 <input type="password" id="password" name="password" required autocomplete="current-password">
                 @include('partials.field-error', ['name' => 'password'])
             </div>
-            <label class="checkbox"><input type="checkbox" name="remember" value="1"> Ingat saya di perangkat ini</label>
+            <div class="login-row">
+                <label class="checkbox"><input type="checkbox" name="remember" value="1"> Ingat saya di perangkat ini</label>
+                <a href="{{ route('password.request') }}">Lupa kata sandi?</a>
+            </div>
             <button type="submit" class="btn btn-primary btn-lg btn-block">Masuk</button>
         </form>
     </section>
