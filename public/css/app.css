@@ -36,14 +36,14 @@ p { margin: 0 0 .75rem; }
 /* Navigasi */
 .topbar { background: #111827; color: #fff; }
 .topbar-inner {
-    max-width: 1180px; margin: 0 auto; padding: .6rem 1rem;
-    display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+    max-width: 1280px; margin: 0 auto; padding: .6rem 1rem;
+    display: flex; align-items: center; gap: .75rem; flex-wrap: wrap;
 }
 .brand { font-weight: 700; color: #fff; font-size: 1.05rem; }
 .brand:hover { text-decoration: none; }
 .nav { display: flex; gap: .25rem; flex-wrap: wrap; flex: 1; }
 .nav a {
-    color: #d1d5db; padding: .4rem .7rem; border-radius: 6px; font-size: .92rem;
+    color: #d1d5db; padding: .4rem .55rem; border-radius: 6px; font-size: .9rem; white-space: nowrap;
 }
 .nav a:hover { background: #1f2937; color: #fff; text-decoration: none; }
 .nav a.active { background: var(--primary); color: #fff; }
