@@ -69,6 +69,18 @@
             @include('partials.field-error', ['name' => 'note'])
         </div>
 
+        @if (session('duplicateWarning'))
+            <div class="alert alert-warn" role="alert" style="margin:0">
+                <div>
+                    <strong>Mungkin dobel.</strong> {{ session('duplicateWarning') }}
+                    <label class="checkbox" style="margin-top:.6rem">
+                        <input type="checkbox" name="confirm_duplicate" value="1" required>
+                        Ya, ini transaksi yang berbeda, tetap simpan
+                    </label>
+                </div>
+            </div>
+        @endif
+
         <div class="actions">
             <button type="submit" class="btn btn-lg {{ $isIn ? 'btn-green' : 'btn-red' }}">Simpan {{ $isIn ? 'Barang Masuk' : 'Barang Keluar' }}</button>
         </div>

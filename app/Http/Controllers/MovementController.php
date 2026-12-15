@@ -14,6 +14,9 @@ class MovementController extends Controller
 {
     private const TYPES = ['masuk' => StockMovement::TYPE_IN, 'keluar' => StockMovement::TYPE_OUT];
 
+    /** Transaksi serupa yang dicatat dalam rentang ini dianggap mungkin dobel dan perlu dikonfirmasi. */
+    private const DUPLICATE_WINDOW_MINUTES = 30;
+
     public function create(Request $request, string $type)
     {
         $movementType = self::TYPES[$type];
@@ -49,6 +52,16 @@ class MovementController extends Controller
 
         $item = Item::findOrFail($data['item_id']);
 
+        if (! $request->boolean('confirm_duplicate') && ($similar = $this->similarRecent($movementType, $data))) {
+            return back()->withInput()->with('duplicateWarning', sprintf(
+                'Transaksi yang sama sudah dicatat %s pada pukul %s: %s %s %s, tanggal %s. '
+                .'Kalau itu transaksi yang sama, tidak perlu disimpan lagi. Kalau memang transaksi lain, centang konfirmasi di bawah lalu simpan.',
+                $similar->user_id === $request->user()->id ? 'oleh Anda sendiri' : 'oleh '.$similar->user->name,
+                $similar->created_at->format('H:i'), angka($data['quantity']), $item->unit, $item->name,
+                $similar->date->translatedFormat('d F Y')
+            ));
+        }
+
         try {
             [$movement, $created] = $ledger->record($movementType, $item, $data, $request->user(), $data['idempotency_key']);
         } catch (StockException $e) {
@@ -63,6 +76,30 @@ class MovementController extends Controller
             : 'Transaksi ini sudah tersimpan sebelumnya, jadi tidak dicatat dua kali.';
 
         return redirect()->route('movements.create', ['type' => $type])->with($created ? 'success' : 'info', $message);
+    }
+
+    /**
+     * Cari transaksi barang, jenis, jumlah, dan tanggal yang sama yang baru saja dicatat dari formulir lain,
+     * misalnya karena petugas mengira transaksinya belum masuk saat sinyal putus.
+     */
+    private function similarRecent(string $type, array $data): ?StockMovement
+    {
+        // Kiriman ulang formulir yang sama sudah ditangani idempotency key; jangan diberi peringatan.
+        if (StockMovement::where('idempotency_key', $data['idempotency_key'])->exists()) {
+            return null;
+        }
+
+        $quantity = (int) $data['quantity'];
+
+        return StockMovement::with('user')
+            ->where('item_id', $data['item_id'])
+            ->where('type', $type)
+            ->whereNull('corrects_id')
+            ->where('quantity', $type === StockMovement::TYPE_IN ? $quantity : -$quantity)
+            ->whereDate('date', $data['date'])
+            ->where('created_at', '>=', now()->subMinutes(self::DUPLICATE_WINDOW_MINUTES))
+            ->latest('id')
+            ->first();
     }
 
     public function index(Request $request)
