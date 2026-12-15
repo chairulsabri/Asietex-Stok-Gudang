@@ -82,16 +82,16 @@ p { margin: 0 0 .75rem; }
     color: #93a8d8; white-space: nowrap; padding-left: 30px;
 }
 
-.side-nav { flex: 1; overflow-y: auto; overflow-x: hidden; padding: .75rem .75rem 1rem; }
+.side-nav { flex: 1; overflow-y: auto; overflow-x: hidden; padding: .4rem .75rem .5rem; }
 .nav-section {
-    padding: 1rem .75rem .4rem;
+    padding: .7rem .75rem .3rem;
     font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
     color: #6f86bd; white-space: nowrap;
 }
 .nav-link {
     position: relative;
     display: flex; align-items: center; gap: .8rem;
-    padding: .62rem .75rem; margin-bottom: 2px;
+    padding: .45rem .75rem; margin-bottom: 1px;
     border-radius: 10px;
     color: #c7d2fe; font-weight: 500; white-space: nowrap;
     transition: background .15s, color .15s;
@@ -115,6 +115,8 @@ p { margin: 0 0 .75rem; }
     font-size: .8rem; color: #a5b4dc; line-height: 1.45;
 }
 .sidebar-foot strong { color: #fff; }
+/* Layar pendek: catatan di bawah sidebar disembunyikan supaya semua menu tetap terlihat. */
+@media (max-height: 820px) { .sidebar-foot { display: none; } }
 
 .sidebar-overlay { display: none; }
 
