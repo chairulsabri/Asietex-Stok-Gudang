@@ -81,6 +81,14 @@ class StockReport
         return ['opening' => $opening, 'rows' => $rows, 'closing' => $balance];
     }
 
+    /** Bulan dari parameter 'YYYY-MM'; bulan berjalan bila kosong atau tidak valid. */
+    public static function parseMonth(?string $value): Carbon
+    {
+        return $value && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $value)
+            ? Carbon::createFromFormat('Y-m-d', "{$value}-01")->startOfDay()
+            : Carbon::today()->startOfMonth();
+    }
+
     /** Bulan-bulan yang punya transaksi, terbaru dulu, untuk pilihan di laporan. */
     public function months(): Collection
     {

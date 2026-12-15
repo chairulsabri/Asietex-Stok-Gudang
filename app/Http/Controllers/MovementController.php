@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Exceptions\StockException;
+use App\Models\Item;
+use App\Models\StockMovement;
+use App\Models\User;
+use App\Services\StockLedger;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+
+class MovementController extends Controller
+{
+    private const TYPES = ['masuk' => StockMovement::TYPE_IN, 'keluar' => StockMovement::TYPE_OUT];
+
+    public function create(Request $request, string $type)
+    {
+        $movementType = self::TYPES[$type];
+        $partyColumn = $movementType === StockMovement::TYPE_IN ? 'supplier' : 'destination';
+
+        return view('movements.create', [
+            'type' => $type,
+            'items' => Item::orderBy('name')->get(),
+            'selectedItem' => $request->integer('item') ?: null,
+            'idempotencyKey' => (string) Str::uuid(),
+            // Daftar supplier/tujuan yang pernah dipakai, untuk saran isian.
+            'parties' => StockMovement::where('type', $movementType)->whereNotNull($partyColumn)
+                ->distinct()->orderBy($partyColumn)->limit(100)->pluck($partyColumn),
+            // Supaya petugas bisa memastikan transaksinya sudah masuk saat sinyal putus.
+            'recent' => StockMovement::with('item')->where('user_id', $request->user()->id)
+                ->where('type', $movementType)->latest('id')->limit(5)->get(),
+        ]);
+    }
+
+    public function store(Request $request, string $type, StockLedger $ledger)
+    {
+        $movementType = self::TYPES[$type];
+        $partyField = $movementType === StockMovement::TYPE_IN ? 'supplier' : 'destination';
+
+        $data = $request->validate([
+            'idempotency_key' => ['required', 'uuid'],
+            'item_id' => ['required', 'integer', 'exists:items,id'],
+            'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
+            $partyField => ['required', 'string', 'max:100'],
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $item = Item::findOrFail($data['item_id']);
+
+        try {
+            [$movement, $created] = $ledger->record($movementType, $item, $data, $request->user(), $data['idempotency_key']);
+        } catch (StockException $e) {
+            return back()->withInput()->withErrors(['quantity' => $e->getMessage()]);
+        }
+
+        $item->refresh();
+        $verb = $movementType === StockMovement::TYPE_IN ? 'Barang masuk' : 'Barang keluar';
+        $message = $created
+            ? sprintf('%s tersimpan: %s %s %s. Stok sekarang %s %s.', $verb, number_format(abs($movement->quantity), 0, ',', '.'),
+                $item->unit, $item->name, number_format($item->stock, 0, ',', '.'), $item->unit)
+            : 'Transaksi ini sudah tersimpan sebelumnya, jadi tidak dicatat dua kali.';
+
+        return redirect()->route('movements.create', ['type' => $type])->with($created ? 'success' : 'info', $message);
+    }
+
+    public function index(Request $request)
+    {
+        $filters = $request->validate([
+            'item' => ['nullable', 'integer'],
+            'type' => ['nullable', 'in:in,out,opname,koreksi'],
+            'user' => ['nullable', 'integer'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
+        $movements = StockMovement::with(['item', 'user', 'original'])
+            ->when($filters['item'] ?? null, fn ($q, $id) => $q->where('item_id', $id))
+            ->when($filters['type'] ?? null, fn ($q, $type) => $type === 'koreksi'
+                ? $q->whereNotNull('corrects_id')
+                : $q->where('type', $type))
+            ->when($filters['user'] ?? null, fn ($q, $id) => $q->where('user_id', $id))
+            ->when($filters['from'] ?? null, fn ($q, $d) => $q->whereDate('date', '>=', $d))
+            ->when($filters['to'] ?? null, fn ($q, $d) => $q->whereDate('date', '<=', $d))
+            ->latest('id')
+            ->paginate(50)
+            ->withQueryString();
+
+        return view('movements.index', [
+            'movements' => $movements,
+            'filters' => $filters,
+            'items' => Item::orderBy('name')->get(['id', 'code', 'name']),
+            'users' => User::orderBy('name')->get(['id', 'name']),
+        ]);
+    }
+
+    public function editCorrection(StockMovement $movement)
+    {
+        if (! $movement->isCorrectable()) {
+            return redirect()->route('items.show', $movement->item_id)
+                ->with('error', 'Hanya transaksi barang masuk/keluar asli yang bisa dikoreksi.');
+        }
+
+        return view('movements.correction', [
+            'movement' => $movement->load(['item', 'user', 'corrections.user']),
+            'current' => $movement->effectiveQuantity(),
+            'idempotencyKey' => (string) Str::uuid(),
+        ]);
+    }
+
+    public function storeCorrection(Request $request, StockMovement $movement, StockLedger $ledger)
+    {
+        $data = $request->validate([
+            'idempotency_key' => ['required', 'uuid'],
+            'quantity' => ['required', 'integer', 'min:0', 'max:1000000'],
+            'reason' => ['required', 'string', 'max:300'],
+        ]);
+
+        try {
+            [, $created] = $ledger->correct($movement, (int) $data['quantity'], $data['reason'], $request->user(), $data['idempotency_key']);
+        } catch (StockException $e) {
+            return back()->withInput()->withErrors(['quantity' => $e->getMessage()]);
+        }
+
+        return redirect()
+            ->route('items.show', ['item' => $movement->item_id, 'bulan' => $movement->date->format('Y-m')])
+            ->with($created ? 'success' : 'info', $created
+                ? 'Koreksi tersimpan. Transaksi asli tetap tercatat, koreksinya tampil di bawahnya.'
+                : 'Koreksi ini sudah tersimpan sebelumnya, jadi tidak dicatat dua kali.');
+    }
+}

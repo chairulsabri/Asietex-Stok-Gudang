@@ -1,0 +1,47 @@
+<?php
+
+return [
+    'required' => ':Attribute wajib diisi.',
+    'integer' => ':Attribute harus berupa angka bulat.',
+    'numeric' => ':Attribute harus berupa angka.',
+    'min' => [
+        'numeric' => ':Attribute minimal :min.',
+        'string' => ':Attribute minimal :min karakter.',
+    ],
+    'max' => [
+        'numeric' => ':Attribute maksimal :max.',
+        'string' => ':Attribute maksimal :max karakter.',
+    ],
+    'date' => ':Attribute bukan tanggal yang benar.',
+    'before_or_equal' => ':Attribute tidak boleh melewati hari ini.',
+    'exists' => ':Attribute yang dipilih tidak ditemukan.',
+    'unique' => ':Attribute ini sudah dipakai.',
+    'email' => ':Attribute harus berupa alamat email yang benar.',
+    'confirmed' => 'Konfirmasi :attribute tidak cocok.',
+    'string' => ':Attribute harus berupa teks.',
+    'uuid' => 'Formulir tidak valid. Muat ulang halaman lalu coba lagi.',
+    'in' => ':Attribute yang dipilih tidak valid.',
+    'regex' => 'Format :attribute tidak valid.',
+    'array' => ':Attribute tidak valid.',
+    'date_format' => 'Format :attribute tidak valid.',
+
+    'attributes' => [
+        'date' => 'tanggal',
+        'item_id' => 'barang',
+        'quantity' => 'jumlah',
+        'supplier' => 'nama supplier',
+        'destination' => 'tujuan',
+        'note' => 'keterangan',
+        'reason' => 'alasan koreksi',
+        'code' => 'kode barang',
+        'name' => 'nama',
+        'unit' => 'satuan',
+        'min_stock' => 'stok minimum',
+        'initial_stock' => 'stok awal',
+        'email' => 'email',
+        'password' => 'kata sandi',
+        'counts' => 'hasil hitung',
+        'counts.*' => 'hasil hitung',
+        'month' => 'bulan',
+    ],
+];
