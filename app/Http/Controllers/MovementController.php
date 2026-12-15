@@ -26,13 +26,15 @@ class MovementController extends Controller
             'type' => $type,
             'items' => Item::orderBy('name')->get(),
             'selectedItem' => $request->integer('item') ?: null,
+            // Formulir (modal) langsung dibuka bila datang dari tombol "Barang Masuk/Keluar" atau kartu stok.
+            'openForm' => $request->boolean('baru') || $request->filled('item'),
             'idempotencyKey' => (string) Str::uuid(),
             // Daftar supplier/tujuan yang pernah dipakai, untuk saran isian.
             'parties' => StockMovement::where('type', $movementType)->whereNotNull($partyColumn)
                 ->distinct()->orderBy($partyColumn)->limit(100)->pluck($partyColumn),
             // Supaya petugas bisa memastikan transaksinya sudah masuk saat sinyal putus.
             'recent' => StockMovement::with('item')->where('user_id', $request->user()->id)
-                ->where('type', $movementType)->latest('id')->limit(5)->get(),
+                ->where('type', $movementType)->latest('id')->limit(10)->get(),
         ]);
     }
 

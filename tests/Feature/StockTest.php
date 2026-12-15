@@ -105,6 +105,23 @@ class StockTest extends TestCase
         $this->actingAs($owner)->get('/barang?q=tidakada')->assertOk()->assertSee('Tidak ada barang yang cocok.');
     }
 
+    public function test_formulir_transaksi_ada_di_modal_yang_terbuka_bila_diminta_atau_ada_error(): void
+    {
+        $closed = '<dialog id="movement-dialog" class="modal" aria-labelledby="movement-dialog-title" >';
+
+        $this->actingAs($this->petugas)->get('/transaksi/masuk/baru')->assertOk()
+            ->assertSee('Catat Barang Masuk')->assertSee($closed, false);
+        $this->actingAs($this->petugas)->get('/transaksi/masuk/baru?baru=1')->assertOk()
+            ->assertSee('aria-labelledby="movement-dialog-title"  open', false);
+        $this->actingAs($this->petugas)->get("/transaksi/keluar/baru?item={$this->item->id}")->assertOk()
+            ->assertSee('aria-labelledby="movement-dialog-title"  open', false);
+        $this->actingAs($this->petugas)->get('/')->assertSee(route('movements.create', ['type' => 'masuk', 'baru' => 1]), false);
+
+        // Ditolak: kembali ke halaman dengan modal terbuka dan pesan error di dalamnya.
+        $this->from('/transaksi/keluar/baru')->followingRedirects()->keluar(5)->assertOk()
+            ->assertSee('aria-labelledby="movement-dialog-title"  open', false)->assertSee('tidak cukup untuk mengeluarkan 5 rim');
+    }
+
     public function test_tanggal_di_masa_depan_ditolak(): void
     {
         $this->masuk(10, '2026-12-16')->assertSessionHasErrors('date');

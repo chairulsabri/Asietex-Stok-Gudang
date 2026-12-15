@@ -367,3 +367,54 @@ document.querySelectorAll('form[data-live-search]').forEach(function (form) {
         input.addEventListener('input', search);
     });
 });
+
+// Modal dengan elemen <dialog>. Tombol [data-dialog-open="#id"] membuka modal, [data-dialog-close]
+// menutupnya. Keduanya berupa tautan biasa, sehingga tanpa JavaScript tetap bisa dipakai.
+(function () {
+    function focusField(dialog) {
+        var target = dialog.querySelector('.is-invalid, [name=confirm_duplicate]')
+            || Array.prototype.find.call(dialog.querySelectorAll('.combo-input, input[type=number], input[type=text], textarea'), function (el) {
+                return el.offsetParent !== null && !el.value;
+            });
+        if (target) target.focus();
+    }
+
+    function show(dialog) {
+        if (dialog.open) dialog.close();
+        dialog.showModal();
+        focusField(dialog);
+    }
+
+    document.querySelectorAll('dialog.modal').forEach(function (dialog) {
+        if (typeof dialog.showModal !== 'function') return; // browser lama: tetap tampil di halaman
+
+        // Dibuka dari server (atribut open) karena diminta atau ada yang perlu diperbaiki: jadikan modal.
+        if (dialog.hasAttribute('open')) show(dialog);
+
+        dialog.querySelectorAll('[data-dialog-close]').forEach(function (el) {
+            el.addEventListener('click', function (event) {
+                event.preventDefault();
+                dialog.close();
+            });
+        });
+
+        dialog.addEventListener('close', function () {
+            // Supaya modal tidak terbuka lagi saat halaman dimuat ulang.
+            var url = new URL(window.location.href);
+            if (url.searchParams.has('baru') || url.searchParams.has('item')) {
+                url.searchParams.delete('baru');
+                url.searchParams.delete('item');
+                window.history.replaceState(null, '', url.pathname + url.search);
+            }
+        });
+    });
+
+    document.querySelectorAll('[data-dialog-open]').forEach(function (trigger) {
+        var dialog = document.querySelector(trigger.dataset.dialogOpen);
+        if (!dialog || typeof dialog.showModal !== 'function') return;
+        trigger.addEventListener('click', function (event) {
+            event.preventDefault();
+            show(dialog);
+        });
+    });
+})();

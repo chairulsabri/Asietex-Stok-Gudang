@@ -1,20 +1,75 @@
 @php
     $isIn = $type === 'masuk';
     $partyField = $isIn ? 'supplier' : 'destination';
+    $label = $isIn ? 'Barang Masuk' : 'Barang Keluar';
+    // Modal langsung terbuka bila diminta (?baru=1 / ?item=), atau bila formulir perlu diperbaiki.
+    $openForm = $openForm || $errors->any() || session('duplicateWarning');
 @endphp
 @extends('layouts.app')
-@section('title', $isIn ? 'Barang Masuk' : 'Barang Keluar')
+@section('title', $label)
 
 @section('content')
 <div class="page-head">
     <div>
-        <h1>{{ $isIn ? 'Catat Barang Masuk' : 'Catat Barang Keluar' }}</h1>
+        <h1>{{ $label }}</h1>
         <p>{{ $isIn ? 'Barang datang dari supplier dan masuk ke gudang.' : 'Barang diambil dari gudang, misalnya untuk dipajang di toko atau dikirim ke pembeli.' }}</p>
     </div>
+    <a href="{{ route('movements.create', ['type' => $type, 'baru' => 1]) }}" class="btn btn-lg {{ $isIn ? 'btn-green' : 'btn-red' }}"
+       data-dialog-open="#movement-dialog">@include('partials.icon', ['name' => $isIn ? 'in' : 'out']) Catat {{ $label }}</a>
 </div>
 
-<div class="card narrow">
-    <form method="POST" action="{{ route('movements.store', $type) }}" class="form-grid">
+<div class="card">
+    <h2>{{ $label }} terakhir yang Anda catat</h2>
+    <p class="muted small">Kalau sinyal sempat putus, cek di sini dulu sebelum mencatat ulang.</p>
+    @if ($recent->isEmpty())
+        <p class="muted">Belum ada.</p>
+    @else
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>Dicatat</th>
+                    <th>Tanggal</th>
+                    <th>Barang</th>
+                    <th class="num">Jumlah</th>
+                    <th>{{ $isIn ? 'Supplier' : 'Tujuan' }}</th>
+                    <th>Keterangan</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach ($recent as $movement)
+                    <tr @class(['row-correction' => $movement->isCorrection()])>
+                        <td class="nowrap small">{{ $movement->created_at->translatedFormat('d M H:i') }}</td>
+                        <td class="nowrap">{{ $movement->date->translatedFormat('d M Y') }}</td>
+                        <td>
+                            <a href="{{ route('items.show', $movement->item) }}">{{ $movement->item->name }}</a>
+                            @if ($movement->isCorrection())<span class="badge badge-fix">Koreksi</span>@endif
+                        </td>
+                        <td class="num nowrap">{{ angka(abs($movement->quantity)) }} {{ $movement->item->unit }}</td>
+                        <td>{{ $movement->$partyField }}</td>
+                        <td class="small">{{ $movement->note }}</td>
+                        <td class="nowrap">
+                            @if ($movement->isCorrectable())
+                                <a href="{{ route('movements.correction', $movement) }}" class="btn btn-light btn-sm">Koreksi</a>
+                            @endif
+                        </td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
+</div>
+
+{{-- Formulir dalam modal. Tanpa JavaScript, ?baru=1 menampilkannya langsung di halaman. --}}
+<dialog id="movement-dialog" class="modal" aria-labelledby="movement-dialog-title" @if ($openForm) open @endif>
+    <div class="modal-head">
+        <h2 id="movement-dialog-title">Catat {{ $label }}</h2>
+        <a href="{{ route('movements.create', $type) }}" class="modal-close" data-dialog-close aria-label="Tutup">&times;</a>
+    </div>
+
+    <form method="POST" action="{{ route('movements.store', $type) }}" class="form-grid modal-body">
         @csrf
         <input type="hidden" name="idempotency_key" value="{{ old('idempotency_key', $idempotencyKey) }}">
 
@@ -81,36 +136,10 @@
             </div>
         @endif
 
-        <div class="actions">
-            <button type="submit" class="btn btn-lg {{ $isIn ? 'btn-green' : 'btn-red' }}">Simpan {{ $isIn ? 'Barang Masuk' : 'Barang Keluar' }}</button>
+        <div class="actions modal-actions">
+            <a href="{{ route('movements.create', $type) }}" class="btn btn-light" data-dialog-close>Batal</a>
+            <button type="submit" class="btn btn-lg {{ $isIn ? 'btn-green' : 'btn-red' }}">Simpan {{ $label }}</button>
         </div>
     </form>
-</div>
-
-<div class="card narrow">
-    <h2>{{ $isIn ? 'Barang masuk' : 'Barang keluar' }} terakhir yang Anda catat</h2>
-    <p class="muted small">Kalau sinyal sempat putus, cek di sini dulu sebelum mencatat ulang.</p>
-    @if ($recent->isEmpty())
-        <p class="muted">Belum ada.</p>
-    @else
-        <div class="table-wrap">
-            <table>
-                <thead><tr><th>Dicatat</th><th>Tanggal</th><th>Barang</th><th class="num">Jumlah</th></tr></thead>
-                <tbody>
-                @foreach ($recent as $movement)
-                    <tr @class(['row-correction' => $movement->isCorrection()])>
-                        <td class="nowrap small">{{ $movement->created_at->translatedFormat('d M H:i') }}</td>
-                        <td class="nowrap">{{ $movement->date->translatedFormat('d M Y') }}</td>
-                        <td>
-                            <a href="{{ route('items.show', $movement->item) }}">{{ $movement->item->name }}</a>
-                            @if ($movement->isCorrection())<span class="badge badge-fix">Koreksi</span>@endif
-                        </td>
-                        <td class="num">{{ angka(abs($movement->quantity)) }} {{ $movement->item->unit }}</td>
-                    </tr>
-                @endforeach
-                </tbody>
-            </table>
-        </div>
-    @endif
-</div>
+</dialog>
 @endsection

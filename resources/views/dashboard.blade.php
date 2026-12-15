@@ -8,8 +8,8 @@
         <p>Saldo terkini semua barang. Barang yang perlu dipesan ulang tampil paling atas.</p>
     </div>
     <div class="actions">
-        <a href="{{ route('movements.create', 'masuk') }}" class="btn btn-green">@include('partials.icon', ['name' => 'in']) Barang Masuk</a>
-        <a href="{{ route('movements.create', 'keluar') }}" class="btn btn-red">@include('partials.icon', ['name' => 'out']) Barang Keluar</a>
+        <a href="{{ route('movements.create', ['type' => 'masuk', 'baru' => 1]) }}" class="btn btn-green">@include('partials.icon', ['name' => 'in']) Barang Masuk</a>
+        <a href="{{ route('movements.create', ['type' => 'keluar', 'baru' => 1]) }}" class="btn btn-red">@include('partials.icon', ['name' => 'out']) Barang Keluar</a>
     </div>
 </div>
 
