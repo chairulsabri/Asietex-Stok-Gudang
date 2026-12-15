@@ -33,12 +33,16 @@
 @endif
 
 <div class="alert alert-warn">
-    Sebaiknya opname dilakukan saat tidak ada barang keluar-masuk. Kosongkan kolom barang yang tidak dihitung; barang itu tidak akan diubah.
+    Buka halaman ini tepat sebelum mulai menghitung, dan sebaiknya opname dilakukan saat tidak ada barang keluar-masuk.
+    Kalau ada transaksi untuk barang yang dihitung setelah halaman ini dibuka, sistem menolak barang itu dan meminta hitung ulang.
+    Kosongkan kolom barang yang tidak dihitung; barang itu tidak akan diubah.
 </div>
 
 <form method="POST" action="{{ route('opname.store') }}" data-confirm="Simpan hasil opname? Stok sistem akan disamakan dengan hasil hitung fisik.">
     @csrf
     <input type="hidden" name="idempotency_key" value="{{ old('idempotency_key', $idempotencyKey) }}">
+    {{-- Selalu nilai terbaru (bukan old()), karena stok sistem di halaman ini juga dibaca ulang. --}}
+    <input type="hidden" name="since" value="{{ $since }}">
 
     <div class="card">
         @error('counts')<div class="alert alert-error">{{ $message }}</div>@enderror

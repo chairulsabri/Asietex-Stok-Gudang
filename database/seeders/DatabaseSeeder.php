@@ -101,6 +101,6 @@ class DatabaseSeeder extends Seeder
 
         // Contoh stock opname (opname selalu bertanggal hari ini).
         $kertas = Item::where('code', 'KRT-A4-70')->first();
-        $ledger->opname([$kertas->id => max(0, $kertas->stock - 1)], 'Opname mingguan', $staff[1], (string) Str::uuid());
+        $ledger->opname([$kertas->id => max(0, $kertas->stock - 1)], (int) StockMovement::max('id'), 'Opname mingguan', $staff[1], (string) Str::uuid());
     }
 }

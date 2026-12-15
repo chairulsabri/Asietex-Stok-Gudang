@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Exceptions\OpnameOutdatedException;
 use App\Exceptions\StockException;
 use App\Models\Item;
 use App\Models\StockMovement;
@@ -102,15 +103,31 @@ class StockLedger
      * Stock opname: hasil hitung fisik per barang. Untuk tiap barang dibuat baris penyesuaian sebesar
      * selisihnya (juga bila selisihnya 0, sebagai bukti barang sudah dicek). Bertanggal hari ini.
      *
+     * $since = id transaksi terakhir saat halaman opname dibuka. Bila sejak itu ada transaksi untuk barang
+     * yang dihitung, hasil hitung fisiknya tidak lagi bisa dibandingkan dengan stok sistem, jadi ditolak.
+     *
      * @param  array<int, int>  $counts  item_id => jumlah fisik
      * @return array{0: list<StockMovement>, 1: bool}
      */
-    public function opname(array $counts, ?string $note, User $user, string $key): array
+    public function opname(array $counts, int $since, ?string $note, User $user, string $key): array
     {
         ksort($counts); // urutan penguncian tetap, menghindari deadlock di MySQL
         $firstKey = $key.':'.array_key_first($counts);
 
-        return $this->write(array_keys($counts), $firstKey, $user, function (array $locked) use ($counts, $note, $user, $key) {
+        return $this->write(array_keys($counts), $firstKey, $user, function (array $locked) use ($counts, $since, $note, $user, $key) {
+            $changed = StockMovement::whereIn('item_id', array_keys($counts))->where('id', '>', $since)
+                ->distinct()->pluck('item_id')->sort()->values()->all();
+
+            if ($changed !== []) {
+                $names = collect($locked)->whereIn('id', $changed)->pluck('name')->join(', ');
+
+                throw new OpnameOutdatedException(
+                    "Ada transaksi baru untuk {$names} setelah halaman opname dibuka, jadi stok sistemnya sudah berubah. "
+                    .'Hitung ulang barang tersebut, lalu simpan lagi. Hasil hitung barang lain tidak hilang.',
+                    $changed
+                );
+            }
+
             $movements = [];
 
             foreach ($locked as $item) {
