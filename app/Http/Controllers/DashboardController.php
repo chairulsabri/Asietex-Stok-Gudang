@@ -15,9 +15,7 @@ class DashboardController extends Controller
         $onlyLow = $request->query('status') === 'menipis';
 
         $items = Item::query()
-            ->when($search !== '', fn ($q) => $q->where(fn ($q) => $q
-                ->where('code', 'like', "%{$search}%")
-                ->orWhere('name', 'like', "%{$search}%")))
+            ->search($search)
             ->when($onlyLow, fn ($q) => $q->low())
             // Barang yang menipis selalu tampil paling atas.
             ->orderByRaw('CASE WHEN stock <= min_stock THEN 0 ELSE 1 END')

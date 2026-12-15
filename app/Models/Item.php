@@ -38,6 +38,16 @@ class Item extends Model
         $query->whereColumn('stock', '<=', 'min_stock');
     }
 
+    /** Cari berdasarkan sebagian kode atau nama barang. Kata kunci kosong tidak menyaring apa pun. */
+    public function scopeSearch(Builder $query, ?string $term): void
+    {
+        $term = trim((string) $term);
+
+        if ($term !== '') {
+            $query->where(fn (Builder $q) => $q->where('code', 'like', "%{$term}%")->orWhere('name', 'like', "%{$term}%"));
+        }
+    }
+
     public function label(): string
     {
         return "{$this->code} — {$this->name}";

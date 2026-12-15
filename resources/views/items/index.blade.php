@@ -11,7 +11,16 @@
 </div>
 
 <div class="card">
-    <div class="table-wrap">
+    <form method="GET" class="filters" style="margin-bottom: .75rem" data-live-search="#items-table">
+        <div style="flex: 1">
+            <label for="q">Cari barang</label>
+            <input type="search" id="q" name="q" value="{{ $search }}" placeholder="Ketik kode atau nama barang" autocomplete="off">
+        </div>
+        <button type="submit" class="btn btn-light">Cari</button>
+    </form>
+
+    {{-- Isi blok ini diganti oleh pencarian langsung (data-live-search) tanpa memuat ulang halaman. --}}
+    <div class="table-wrap" id="items-table" aria-live="polite">
         <table>
             <thead>
             <tr><th>Kode</th><th>Nama Barang</th><th>Satuan</th><th class="num">Stok Minimum</th><th class="num">Stok</th><th class="num">Jumlah Transaksi</th><th></th></tr>
@@ -36,7 +45,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="7" class="muted">Belum ada barang.</td></tr>
+                <tr><td colspan="7" class="muted">{{ $search !== '' ? 'Tidak ada barang yang cocok.' : 'Belum ada barang.' }}</td></tr>
             @endforelse
             </tbody>
         </table>

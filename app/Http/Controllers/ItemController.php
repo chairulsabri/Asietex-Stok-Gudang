@@ -10,9 +10,14 @@ use Illuminate\Support\Facades\DB;
 
 class ItemController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        return view('items.index', ['items' => Item::withCount('movements')->orderBy('code')->get()]);
+        $search = trim((string) $request->query('q'));
+
+        return view('items.index', [
+            'items' => Item::withCount('movements')->search($search)->orderBy('code')->get(),
+            'search' => $search,
+        ]);
     }
 
     public function show(Request $request, Item $item, StockReport $report)

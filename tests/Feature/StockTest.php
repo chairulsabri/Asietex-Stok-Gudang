@@ -93,6 +93,18 @@ class StockTest extends TestCase
         $this->actingAs($this->petugas)->get('/?q=tidakada')->assertOk()->assertSee('Tidak ada barang yang cocok.');
     }
 
+    public function test_data_barang_bisa_dicari_dengan_kode_atau_nama(): void
+    {
+        $owner = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        Item::create(['code' => 'PLP-BRU', 'name' => 'Pulpen Biru', 'unit' => 'pak', 'min_stock' => 1]);
+
+        $this->actingAs($owner)->get('/barang?q=pulpen')->assertOk()
+            ->assertSee('Pulpen Biru')->assertDontSee('Kertas A4')->assertSee('data-live-search="#items-table"', false);
+        $this->actingAs($owner)->get('/barang?q=krt')->assertOk()
+            ->assertSee('Kertas A4')->assertDontSee('Pulpen Biru');
+        $this->actingAs($owner)->get('/barang?q=tidakada')->assertOk()->assertSee('Tidak ada barang yang cocok.');
+    }
+
     public function test_tanggal_di_masa_depan_ditolak(): void
     {
         $this->masuk(10, '2026-12-16')->assertSessionHasErrors('date');
