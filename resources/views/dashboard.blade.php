@@ -39,6 +39,15 @@
             <input type="search" id="q" name="q" value="{{ $search }}" placeholder="Ketik kode atau nama barang" autocomplete="off">
         </div>
         <div>
+            <label for="kategori">Kategori</label>
+            <select id="kategori" name="kategori" onchange="this.form.submit()">
+                <option value="">Semua kategori</option>
+                @foreach ($categories as $category)
+                    <option value="{{ $category->id }}" @selected($categoryId === $category->id)>{{ $category->name }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div>
             <label for="status">Tampilkan</label>
             <select id="status" name="status" onchange="this.form.submit()">
                 <option value="">Semua barang</option>
@@ -55,6 +64,7 @@
             <tr>
                 <th>Kode</th>
                 <th>Nama Barang</th>
+                <th>Kategori</th>
                 <th class="num">Stok</th>
                 <th class="num">Stok Minimum</th>
                 <th>Status</th>
@@ -66,6 +76,7 @@
                 <tr @class(['row-empty' => $item->stock <= 0, 'row-low' => $item->stock > 0 && $item->isLow()])>
                     <td class="nowrap">{{ $item->code }}</td>
                     <td><a href="{{ route('items.show', $item) }}">{{ $item->name }}</a></td>
+                    <td class="small">{{ $item->category?->name ?? '–' }}</td>
                     <td class="num"><strong>{{ angka($item->stock) }}</strong> {{ $item->unit }}</td>
                     <td class="num">{{ angka($item->min_stock) }} {{ $item->unit }}</td>
                     <td>
@@ -80,8 +91,8 @@
                     <td class="nowrap"><a href="{{ route('items.show', $item) }}" class="btn btn-light btn-sm">Kartu stok</a></td>
                 </tr>
             @empty
-                <tr><td colspan="6" class="muted">
-                    @if ($search !== '' || $onlyLow)
+                <tr><td colspan="7" class="muted">
+                    @if ($search !== '' || $onlyLow || $categoryId)
                         Tidak ada barang yang cocok.
                     @else
                         Belum ada barang. @if(auth()->user()->isAdmin())<a href="{{ route('items.create') }}">Tambah barang pertama</a>.@endif

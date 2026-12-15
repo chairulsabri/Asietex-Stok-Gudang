@@ -3,12 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\StockException;
+use App\Models\Destination;
 use App\Models\Item;
 use App\Models\StockMovement;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Services\StockLedger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class MovementController extends Controller
 {
@@ -20,7 +23,6 @@ class MovementController extends Controller
     public function create(Request $request, string $type)
     {
         $movementType = self::TYPES[$type];
-        $partyColumn = $movementType === StockMovement::TYPE_IN ? 'supplier' : 'destination';
 
         return view('movements.create', [
             'type' => $type,
@@ -29,9 +31,8 @@ class MovementController extends Controller
             // Formulir (modal) langsung dibuka bila datang dari tombol "Barang Masuk/Keluar" atau kartu stok.
             'openForm' => $request->boolean('baru') || $request->filled('item'),
             'idempotencyKey' => (string) Str::uuid(),
-            // Daftar supplier/tujuan yang pernah dipakai, untuk saran isian.
-            'parties' => StockMovement::where('type', $movementType)->whereNotNull($partyColumn)
-                ->distinct()->orderBy($partyColumn)->limit(100)->pluck($partyColumn),
+            // Supplier/tujuan dari data master. Hanya yang aktif yang boleh dipilih.
+            'parties' => ($movementType === StockMovement::TYPE_IN ? Supplier::class : Destination::class)::active()->orderBy('name')->pluck('name'),
             // Supaya petugas bisa memastikan transaksinya sudah masuk saat sinyal putus.
             'recent' => StockMovement::with('item')->where('user_id', $request->user()->id)
                 ->where('type', $movementType)->latest('id')->limit(10)->get(),
@@ -48,8 +49,12 @@ class MovementController extends Controller
             'item_id' => ['required', 'integer', 'exists:items,id'],
             'date' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
-            $partyField => ['required', 'string', 'max:100'],
+            $partyField => ['required', 'string', 'max:100',
+                Rule::exists($movementType === StockMovement::TYPE_IN ? 'suppliers' : 'destinations', 'name')->where('is_active', true)],
             'note' => ['nullable', 'string', 'max:500'],
+        ], [
+            "{$partyField}.exists" => ($movementType === StockMovement::TYPE_IN ? 'Supplier' : 'Tujuan')
+                .' ini tidak ada di daftar atau sudah nonaktif. Pilih dari daftar, atau minta pemilik menambahkannya di Data Master.',
         ]);
 
         $item = Item::findOrFail($data['item_id']);

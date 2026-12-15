@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Category;
 use App\Models\Item;
+use App\Models\Unit;
 use App\Services\StockLedger;
 use App\Services\StockReport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class ItemController extends Controller
 {
@@ -15,7 +18,7 @@ class ItemController extends Controller
         $search = trim((string) $request->query('q'));
 
         return view('items.index', [
-            'items' => Item::withCount('movements')->search($search)->orderBy('code')->get(),
+            'items' => Item::with('category')->withCount('movements')->search($search)->orderBy('code')->get(),
             'search' => $search,
         ]);
     }
@@ -34,12 +37,12 @@ class ItemController extends Controller
 
     public function create()
     {
-        return view('items.form', ['item' => new Item]);
+        return $this->form(new Item);
     }
 
     public function store(Request $request, StockLedger $ledger)
     {
-        $data = $request->validate($this->rules() + [
+        $data = $request->validate($this->rules(new Item) + [
             'code' => ['required', 'string', 'max:30', 'regex:/^[A-Za-z0-9\-_.]+$/', 'unique:items,code'],
             'initial_stock' => ['nullable', 'integer', 'min:0', 'max:1000000'],
         ]);
@@ -60,12 +63,12 @@ class ItemController extends Controller
 
     public function edit(Item $item)
     {
-        return view('items.form', ['item' => $item]);
+        return $this->form($item);
     }
 
     public function update(Request $request, Item $item)
     {
-        $item->update($request->validate($this->rules()));
+        $item->update($request->validate($this->rules($item)));
 
         return redirect()->route('items.index')->with('success', "Data barang {$item->label()} diperbarui.");
     }
@@ -81,11 +84,22 @@ class ItemController extends Controller
         return redirect()->route('items.index')->with('success', "Barang {$item->label()} dihapus.");
     }
 
-    private function rules(): array
+    private function form(Item $item)
+    {
+        return view('items.form', [
+            'item' => $item,
+            'units' => Unit::options($item->unit),
+            'categories' => Category::options($item->category?->name),
+        ]);
+    }
+
+    /** Satuan dan kategori dipilih dari data master yang aktif (atau yang sedang dipakai barang ini). */
+    private function rules(Item $item): array
     {
         return [
             'name' => ['required', 'string', 'max:100'],
-            'unit' => ['required', 'string', 'max:20'],
+            'category_id' => ['nullable', 'integer', Rule::in(Category::options($item->category?->name)->pluck('id'))],
+            'unit' => ['required', 'string', Rule::in(Unit::options($item->unit)->pluck('name'))],
             'min_stock' => ['required', 'integer', 'min:0', 'max:1000000'],
         ];
     }

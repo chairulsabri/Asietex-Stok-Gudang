@@ -23,13 +23,14 @@
     <div class="table-wrap" id="items-table" aria-live="polite">
         <table>
             <thead>
-            <tr><th>Kode</th><th>Nama Barang</th><th>Satuan</th><th class="num">Stok Minimum</th><th class="num">Stok</th><th class="num">Jumlah Transaksi</th><th></th></tr>
+            <tr><th>Kode</th><th>Nama Barang</th><th>Kategori</th><th>Satuan</th><th class="num">Stok Minimum</th><th class="num">Stok</th><th class="num">Jumlah Transaksi</th><th></th></tr>
             </thead>
             <tbody>
             @forelse ($items as $item)
                 <tr>
                     <td class="nowrap">{{ $item->code }}</td>
                     <td><a href="{{ route('items.show', $item) }}">{{ $item->name }}</a></td>
+                    <td class="small">{{ $item->category?->name ?? '–' }}</td>
                     <td>{{ $item->unit }}</td>
                     <td class="num">{{ angka($item->min_stock) }}</td>
                     <td class="num">{{ angka($item->stock) }}</td>
@@ -45,7 +46,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="7" class="muted">{{ $search !== '' ? 'Tidak ada barang yang cocok.' : 'Belum ada barang.' }}</td></tr>
+                <tr><td colspan="8" class="muted">{{ $search !== '' ? 'Tidak ada barang yang cocok.' : 'Belum ada barang.' }}</td></tr>
             @endforelse
             </tbody>
         </table>

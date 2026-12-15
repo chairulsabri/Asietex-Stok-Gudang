@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Category;
 use App\Services\StockReport;
 use Illuminate\Http\Request;
 
@@ -10,11 +11,14 @@ class RecapController extends Controller
     public function index(Request $request, StockReport $report)
     {
         $month = StockReport::parseMonth($request->query('bulan'));
+        $categoryId = $request->integer('kategori') ?: null;
 
         return view('recap.index', [
             'month' => $month,
             'months' => $report->months(),
-            'rows' => $report->monthly($month),
+            'rows' => $report->monthly($month, $categoryId),
+            'categories' => Category::orderBy('name')->get(),
+            'categoryId' => $categoryId,
         ]);
     }
 
@@ -22,13 +26,14 @@ class RecapController extends Controller
     public function export(Request $request, StockReport $report)
     {
         $month = StockReport::parseMonth($request->query('bulan'));
-        $rows = $report->monthly($month);
-        $filename = 'rekap-stok-'.$month->format('Y-m').'.csv';
+        $category = Category::find($request->integer('kategori'));
+        $rows = $report->monthly($month, $category?->id);
+        $filename = 'rekap-stok-'.$month->format('Y-m').($category ? '-'.\Illuminate\Support\Str::slug($category->name) : '').'.csv';
 
-        return response()->streamDownload(function () use ($rows, $month) {
+        return response()->streamDownload(function () use ($rows, $month, $category) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['Rekap Stok '.$month->translatedFormat('F Y')], ';');
+            fputcsv($out, ['Rekap Stok '.$month->translatedFormat('F Y').($category ? ' - Kategori '.$category->name : '')], ';');
             fputcsv($out, ['Kode', 'Nama Barang', 'Satuan', 'Saldo Awal', 'Masuk', 'Keluar', 'Penyesuaian Opname', 'Saldo Akhir', 'Stok Minimum'], ';');
 
             foreach ($rows as $row) {

@@ -31,12 +31,32 @@
             @include('partials.field-error', ['name' => 'name'])
         </div>
 
+        <div>
+            <label for="category_id">Kategori <span class="opt">(boleh dikosongkan)</span></label>
+            <select id="category_id" name="category_id" @class(['is-invalid' => $errors->has('category_id')])>
+                <option value="">— Tanpa kategori —</option>
+                @foreach ($categories as $category)
+                    <option value="{{ $category->id }}" @selected((int) old('category_id', $item->category_id) === $category->id)>
+                        {{ $category->name }}{{ $category->is_active ? '' : ' (nonaktif)' }}
+                    </option>
+                @endforeach
+            </select>
+            <div class="hint">Kategori baru bisa ditambahkan di <a href="{{ route('master.index', 'kategori') }}">Data Master › Kategori</a>.</div>
+            @include('partials.field-error', ['name' => 'category_id'])
+        </div>
+
         <div class="form-row">
             <div>
                 <label for="unit">Satuan</label>
-                <input type="text" id="unit" name="unit" value="{{ old('unit', $item->unit) }}" required maxlength="20" list="units"
-                       placeholder="pcs, rim, box, lusin" @class(['is-invalid' => $errors->has('unit')])>
-                <datalist id="units">@foreach (['pcs', 'rim', 'box', 'lusin', 'pak', 'buah', 'set', 'roll'] as $unit)<option value="{{ $unit }}">@endforeach</datalist>
+                <select id="unit" name="unit" required @class(['is-invalid' => $errors->has('unit')])>
+                    <option value="">— Pilih satuan —</option>
+                    @foreach ($units as $unit)
+                        <option value="{{ $unit->name }}" @selected(old('unit', $item->unit) === $unit->name)>
+                            {{ $unit->name }}{{ $unit->is_active ? '' : ' (nonaktif)' }}
+                        </option>
+                    @endforeach
+                </select>
+                <div class="hint">Satuan lain? Tambahkan di <a href="{{ route('master.index', 'satuan') }}">Data Master › Satuan</a>.</div>
                 @include('partials.field-error', ['name' => 'unit'])
             </div>
             <div>

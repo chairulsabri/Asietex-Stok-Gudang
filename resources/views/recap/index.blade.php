@@ -17,8 +17,17 @@
                     @endforeach
                 </select>
             </div>
+            <div>
+                <label for="kategori">Kategori</label>
+                <select id="kategori" name="kategori" onchange="this.form.submit()">
+                    <option value="">Semua kategori</option>
+                    @foreach ($categories as $category)
+                        <option value="{{ $category->id }}" @selected($categoryId === $category->id)>{{ $category->name }}</option>
+                    @endforeach
+                </select>
+            </div>
         </form>
-        <a href="{{ route('recap.export', ['bulan' => $month->format('Y-m')]) }}" class="btn btn-light">⬇ Unduh Excel (CSV)</a>
+        <a href="{{ route('recap.export', array_filter(['bulan' => $month->format('Y-m'), 'kategori' => $categoryId])) }}" class="btn btn-light">⬇ Unduh Excel (CSV)</a>
         <button type="button" class="btn btn-light" onclick="window.print()">🖨 Cetak</button>
     </div>
 </div>
@@ -51,7 +60,7 @@
                     <td>{{ $row->item->unit }}</td>
                 </tr>
             @empty
-                <tr><td colspan="8" class="muted">Belum ada barang.</td></tr>
+                <tr><td colspan="8" class="muted">{{ $categoryId ? 'Tidak ada barang di kategori ini.' : 'Belum ada barang.' }}</td></tr>
             @endforelse
             </tbody>
         </table>

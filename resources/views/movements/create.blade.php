@@ -108,13 +108,22 @@
         @include('partials.field-error', ['name' => 'date'])
 
         <div>
-            <label for="{{ $partyField }}">{{ $isIn ? 'Nama supplier' : 'Tujuan' }}</label>
-            <input type="text" id="{{ $partyField }}" name="{{ $partyField }}" value="{{ old($partyField) }}" required maxlength="100"
-                   list="parties" autocomplete="off" placeholder="{{ $isIn ? 'Contoh: CV Sinar Kertas' : 'Contoh: Toko depan, Pesanan Bu Ani' }}"
-                   @class(['is-invalid' => $errors->has($partyField)])>
-            <datalist id="parties">
-                @foreach ($parties as $party)<option value="{{ $party }}">@endforeach
-            </datalist>
+            <label for="{{ $partyField }}">{{ $isIn ? 'Supplier' : 'Tujuan' }}</label>
+            <select id="{{ $partyField }}" name="{{ $partyField }}" required data-searchable
+                    data-placeholder="{{ $isIn ? 'Ketik nama supplier…' : 'Ketik nama tujuan…' }}" data-required-message="Pilih {{ $isIn ? 'supplier' : 'tujuan' }} terlebih dahulu." @class(['is-invalid' => $errors->has($partyField)])>
+                <option value="">— Pilih {{ $isIn ? 'supplier' : 'tujuan' }} —</option>
+                @foreach ($parties as $party)
+                    <option value="{{ $party }}" @selected(old($partyField) === $party)>{{ $party }}</option>
+                @endforeach
+            </select>
+            <div class="hint">
+                {{ $isIn ? 'Supplier' : 'Tujuan' }} belum ada di daftar?
+                @if (auth()->user()->isAdmin())
+                    Tambahkan di <a href="{{ route('master.index', $isIn ? 'supplier' : 'tujuan') }}">Data Master</a>.
+                @else
+                    Minta pemilik menambahkannya di Data Master.
+                @endif
+            </div>
             @include('partials.field-error', ['name' => $partyField])
         </div>
 

@@ -2,8 +2,12 @@
 
 namespace Database\Seeders;
 
+use App\Models\Category;
+use App\Models\Destination;
 use App\Models\Item;
 use App\Models\StockMovement;
+use App\Models\Supplier;
+use App\Models\Unit;
 use App\Models\User;
 use App\Services\StockLedger;
 use Illuminate\Database\Seeder;
@@ -21,31 +25,47 @@ class DatabaseSeeder extends Seeder
             ['name' => 'Citra', 'email' => 'citra@tokoatk.test'],
         ])->map(fn ($u) => User::create($u + ['password' => 'password', 'role' => User::ROLE_PETUGAS]));
 
-        // [kode, nama, satuan, stok minimum, stok awal]
+        // Data master
+        $categories = collect(['Kertas', 'Alat Tulis', 'Buku', 'Perekat', 'Perlengkapan Kantor'])
+            ->mapWithKeys(fn ($name) => [$name => Category::create(['name' => $name])->id]);
+        foreach (['pcs', 'rim', 'box', 'lusin', 'pak', 'roll'] as $name) {
+            Unit::create(['name' => $name]);
+        }
+        $suppliers = ['CV Sinar Kertas', 'PT Alat Tulis Jaya', 'UD Maju Bersama'];
+        Supplier::create(['name' => 'CV Sinar Kertas', 'phone' => '0812-1111-2020', 'address' => 'Jl. Merdeka 10']);
+        Supplier::create(['name' => 'PT Alat Tulis Jaya', 'phone' => '021-555-0101', 'address' => 'Kawasan Industri Blok C2']);
+        Supplier::create(['name' => 'UD Maju Bersama', 'phone' => '0813-2222-3030']);
+        // Bukan supplier sungguhan: penanda saldo yang dipindahkan dari Excel, tidak dipakai untuk transaksi baru.
+        Supplier::create(['name' => 'Saldo awal dari Excel', 'is_active' => false]);
+        Destination::create(['name' => 'Toko depan', 'note' => 'Barang dipajang di toko']);
+        Destination::create(['name' => 'Pesanan SDN 3', 'note' => 'Pelanggan tetap']);
+        Destination::create(['name' => 'Pesanan Kantor Kelurahan']);
+
+        // [kode, nama, kategori, satuan, stok minimum, stok awal]
         $catalog = [
-            ['KRT-A4-70', 'Kertas HVS A4 70gr', 'rim', 20, 80],
-            ['KRT-F4-70', 'Kertas HVS F4 70gr', 'rim', 15, 40],
-            ['PLP-HTM', 'Pulpen Standard Hitam', 'pak', 10, 30],
-            ['PLP-BRU', 'Pulpen Standard Biru', 'pak', 10, 25],
-            ['PNS-2B', 'Pensil 2B', 'pak', 8, 20],
-            ['PHP-KCL', 'Penghapus Kecil', 'pak', 5, 15],
-            ['BKT-38', 'Buku Tulis 38 Lembar', 'pak', 15, 50],
-            ['BKT-58', 'Buku Tulis 58 Lembar', 'pak', 10, 30],
-            ['SPD-KCL', 'Spidol Whiteboard Hitam', 'pcs', 24, 60],
-            ['LEM-KRT', 'Lem Kertas 35ml', 'pcs', 24, 48],
-            ['STP-10', 'Isi Staples No.10', 'box', 10, 30],
-            ['MAP-PLS', 'Map Plastik Kancing', 'lusin', 5, 12],
-            ['AMP-PTH', 'Amplop Putih Panjang', 'box', 5, 10],
-            ['TIP-X', 'Tip-Ex Cair', 'pcs', 12, 30],
-            ['LAK-BNG', 'Lakban Bening 2 inch', 'roll', 12, 36],
+            ['KRT-A4-70', 'Kertas HVS A4 70gr', 'Kertas', 'rim', 20, 80],
+            ['KRT-F4-70', 'Kertas HVS F4 70gr', 'Kertas', 'rim', 15, 40],
+            ['PLP-HTM', 'Pulpen Standard Hitam', 'Alat Tulis', 'pak', 10, 30],
+            ['PLP-BRU', 'Pulpen Standard Biru', 'Alat Tulis', 'pak', 10, 25],
+            ['PNS-2B', 'Pensil 2B', 'Alat Tulis', 'pak', 8, 20],
+            ['PHP-KCL', 'Penghapus Kecil', 'Alat Tulis', 'pak', 5, 15],
+            ['BKT-38', 'Buku Tulis 38 Lembar', 'Buku', 'pak', 15, 50],
+            ['BKT-58', 'Buku Tulis 58 Lembar', 'Buku', 'pak', 10, 30],
+            ['SPD-KCL', 'Spidol Whiteboard Hitam', 'Alat Tulis', 'pcs', 24, 60],
+            ['LEM-KRT', 'Lem Kertas 35ml', 'Perekat', 'pcs', 24, 48],
+            ['STP-10', 'Isi Staples No.10', 'Perlengkapan Kantor', 'box', 10, 30],
+            ['MAP-PLS', 'Map Plastik Kancing', 'Perlengkapan Kantor', 'lusin', 5, 12],
+            ['AMP-PTH', 'Amplop Putih Panjang', 'Kertas', 'box', 5, 10],
+            ['TIP-X', 'Tip-Ex Cair', 'Alat Tulis', 'pcs', 12, 30],
+            ['LAK-BNG', 'Lakban Bening 2 inch', 'Perekat', 'roll', 12, 36],
         ];
 
         $today = Carbon::today();
         $start = $today->copy()->subMonthsNoOverflow(2)->startOfMonth();
         Carbon::setTestNow($start->copy()->setTime(8, 0));
-        $items = collect($catalog)->map(function ($row) use ($ledger, $owner, $start) {
-            [$code, $name, $unit, $min, $initial] = $row;
-            $item = Item::create(['code' => $code, 'name' => $name, 'unit' => $unit, 'min_stock' => $min]);
+        $items = collect($catalog)->map(function ($row) use ($ledger, $owner, $start, $categories) {
+            [$code, $name, $category, $unit, $min, $initial] = $row;
+            $item = Item::create(['code' => $code, 'name' => $name, 'category_id' => $categories[$category], 'unit' => $unit, 'min_stock' => $min]);
             $ledger->record(StockMovement::TYPE_IN, $item, [
                 'date' => $start->toDateString(), 'quantity' => $initial,
                 'supplier' => 'Saldo awal dari Excel', 'note' => 'Pindahan saldo dari catatan Excel',
@@ -54,7 +74,6 @@ class DatabaseSeeder extends Seeder
             return $item;
         });
 
-        $suppliers = ['CV Sinar Kertas', 'PT Alat Tulis Jaya', 'UD Maju Bersama'];
         $destinations = ['Toko depan', 'Pesanan SDN 3', 'Pesanan Kantor Kelurahan', 'Toko depan', 'Toko depan'];
 
         // Transaksi harian acak tapi tetap (seed tetap) supaya data contoh selalu sama.

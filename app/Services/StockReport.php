@@ -19,7 +19,7 @@ class StockReport
      *
      * @return Collection<int, object{item: Item, opening: int, in: int, out: int, adjustment: int, closing: int}>
      */
-    public function monthly(Carbon $month): Collection
+    public function monthly(Carbon $month, ?int $categoryId = null): Collection
     {
         $start = $month->copy()->startOfMonth()->toDateString();
         $end = $month->copy()->endOfMonth()->toDateString();
@@ -35,7 +35,7 @@ class StockReport
             ->get()
             ->keyBy('item_id');
 
-        return Item::orderBy('code')->get()->map(function (Item $item) use ($sums) {
+        return Item::inCategory($categoryId)->orderBy('code')->get()->map(function (Item $item) use ($sums) {
             $row = $sums->get($item->id);
             $opening = (int) ($row->opening ?? 0);
             $in = (int) ($row->total_in ?? 0);
