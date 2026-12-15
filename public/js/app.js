@@ -318,3 +318,52 @@ document.querySelectorAll('select[data-searchable]').forEach(function (select, i
         });
     }
 });
+
+// Pencarian langsung: formulir GET dengan data-live-search="#blok" mengambil halaman hasil
+// pencarian setelah pengguna berhenti mengetik sejenak (debounce), lalu hanya mengganti isi
+// blok itu. Tanpa JavaScript, formulir tetap bekerja seperti biasa lewat tombol Cari.
+document.querySelectorAll('form[data-live-search]').forEach(function (form) {
+    var target = document.querySelector(form.dataset.liveSearch);
+    if (!target) return;
+    var request = null;
+    var last = null;
+
+    function url() {
+        var params = new URLSearchParams();
+        new FormData(form).forEach(function (value, key) {
+            if (String(value).trim() !== '') params.append(key, String(value).trim());
+        });
+        var query = params.toString();
+        return (form.getAttribute('action') || window.location.pathname) + (query ? '?' + query : '');
+    }
+
+    var search = debounce(function () {
+        var next = url();
+        if (next === last) return;
+        last = next;
+        if (request) request.abort();
+        request = new AbortController();
+        target.classList.add('is-loading');
+
+        fetch(next, { signal: request.signal, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (response) {
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                return response.text();
+            })
+            .then(function (html) {
+                var fresh = new DOMParser().parseFromString(html, 'text/html').querySelector(form.dataset.liveSearch);
+                if (!fresh) throw new Error('Blok hasil tidak ditemukan');
+                target.innerHTML = fresh.innerHTML;
+                target.classList.remove('is-loading');
+                window.history.replaceState(null, '', next);
+            })
+            .catch(function (error) {
+                if (error.name === 'AbortError') return;
+                window.location.href = next; // misalnya sesi habis: buka halamannya biasa
+            });
+    }, 300);
+
+    form.querySelectorAll('input[type=search]').forEach(function (input) {
+        input.addEventListener('input', search);
+    });
+});

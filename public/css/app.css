@@ -238,6 +238,7 @@ a.stat:hover { text-decoration: none; transform: translateY(-2px); border-color:
 
 /* Tabel */
 .table-wrap { overflow-x: auto; border-radius: 10px; }
+.table-wrap.is-loading { opacity: .55; transition: opacity .15s; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: .65rem .75rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
 th {

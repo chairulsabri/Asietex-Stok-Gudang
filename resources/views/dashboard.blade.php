@@ -33,10 +33,10 @@
 </div>
 
 <div class="card">
-    <form method="GET" class="filters" style="margin-bottom: .75rem">
+    <form method="GET" class="filters" style="margin-bottom: .75rem" data-live-search="#stock-table">
         <div style="flex: 1">
             <label for="q">Cari barang</label>
-            <input type="search" id="q" name="q" value="{{ $search }}" placeholder="Kode atau nama barang">
+            <input type="search" id="q" name="q" value="{{ $search }}" placeholder="Ketik kode atau nama barang" autocomplete="off">
         </div>
         <div>
             <label for="status">Tampilkan</label>
@@ -48,7 +48,8 @@
         <button type="submit" class="btn btn-light">Cari</button>
     </form>
 
-    <div class="table-wrap">
+    {{-- Isi blok ini diganti oleh pencarian langsung (data-live-search) tanpa memuat ulang halaman. --}}
+    <div class="table-wrap" id="stock-table" aria-live="polite">
         <table>
             <thead>
             <tr>
