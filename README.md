@@ -38,7 +38,7 @@ Panduan pengguna untuk pemilik dan petugas (dengan screenshot): [docs/Panduan-Pe
 
   Menjalankan automated test:
   ```bash
-  php artisan test                   # 27 test: aturan stok, koreksi, opname, rekap, anti dobel, lupa kata sandi, hak akses
+  php artisan test                   # 33 test: aturan stok, koreksi, opname, rekap, anti dobel, data master, lupa kata sandi, hak akses
   bash tests/concurrency/race.sh     # uji rebutan stok dengan 10 proses PHP yang berjalan bersamaan
   ```
   Keduanya memakai SQLite. Untuk menjalankannya di MySQL, siapkan database uji kosong (isinya akan dihapus), misalnya `stok-gudang-test`:
@@ -51,7 +51,7 @@ Panduan pengguna untuk pemilik dan petugas (dengan screenshot): [docs/Panduan-Pe
 
 | Role | Email | Password | Yang bisa dilakukan |
 | --- | --- | --- | --- |
-| Pemilik (admin) | hendra@tokoatk.test | password | Semua yang bisa dilakukan petugas, ditambah: menambah/mengubah data barang dan stok minimum, menambah akun petugas, mengganti kata sandi, menonaktifkan petugas |
+| Pemilik (admin) | hendra@tokoatk.test | password | Semua yang bisa dilakukan petugas, ditambah: menambah/mengubah data barang dan stok minimum, mengelola data master (kategori, satuan, supplier, tujuan), menambah akun petugas, mengganti kata sandi, menonaktifkan petugas |
 | Petugas | andi@tokoatk.test | password | Mencatat barang masuk dan keluar, mengoreksi salah input, stock opname, melihat stok, riwayat, kartu stok, rekap bulanan, unduh rekap |
 | Petugas | budi@tokoatk.test | password | Sama seperti Andi |
 | Petugas | citra@tokoatk.test | password | Sama seperti Andi |
@@ -78,7 +78,8 @@ Kenapa memilih kasus ini: masalah Pak Hendra pada dasarnya soal **kepercayaan pa
 | Kolom di rekap bulanan | Saldo awal, Masuk, Keluar, **Penyesuaian Opname**, Saldo akhir. Koreksi masuk ke kolom Masuk/Keluar sesuai transaksi yang dikoreksi. | Opname bukan barang masuk atau keluar. Kalau dicampur, Pak Hendra tidak bisa melihat berapa selisih yang ditemukan saat opname. |
 | Format unduhan rekap | CSV dengan pemisah titik koma (`;`) dan UTF-8 BOM. | Langsung terbuka rapi di Excel berpengaturan Indonesia, tanpa menambah library. |
 | Jumlah barang | Bilangan bulat. | Barang ATK dihitung per pcs/rim/box/pak. Satuan diatur per barang. |
-| Supplier dan tujuan | Wajib diisi, dengan saran isian dari yang pernah dipakai. | Kolom ini memang ada di Excel Pak Hendra dan dibutuhkan untuk menelusuri asal-usul barang. |
+| Supplier dan tujuan | Wajib dipilih dari **data master** yang dikelola pemilik (menu Data Master). Petugas tidak bisa menambah sendiri; server juga menolak nama yang tidak terdaftar atau sudah nonaktif. | Kolom ini memang ada di Excel Pak Hendra dan dibutuhkan untuk menelusuri asal-usul barang. Dengan daftar tetap, satu supplier tidak tercatat dengan ejaan berbeda-beda, sehingga riwayat dan pencarian bisa dipercaya. |
+| Data master | Kategori, Satuan, Supplier, dan Tujuan masing-masing punya tabel sendiri yang hanya dikelola pemilik. Data yang sudah dipakai tidak bisa dihapus, hanya dinonaktifkan (tidak muncul lagi sebagai pilihan). Transaksi tetap menyimpan **nama** supplier/tujuan sebagai teks, sehingga nama supplier/tujuan yang sudah dipakai tidak bisa diganti. Nama satuan dan kategori boleh diganti; ganti nama satuan ikut mengganti barang yang memakainya. Saat migrasi, data master diisi otomatis dari satuan barang serta supplier/tujuan di transaksi yang sudah ada. | Ledger tidak boleh diubah, jadi transaksi lama tidak bisa diarahkan ulang ke data baru. Menyimpan nama apa adanya membuat riwayat tetap sama dengan yang dicatat saat itu. |
 | Data barang | Hanya pemilik yang menambah/mengubah barang. Kode barang tidak bisa diubah. Barang yang sudah punya transaksi tidak bisa dihapus. Saat menambah barang, bisa langsung diisi "stok awal" untuk memindahkan saldo dari Excel. | Kode adalah kunci penelusuran. Stok awal dicatat sebagai transaksi juga, sehingga asal-usulnya tetap terlihat. |
 | Akun petugas | Tidak bisa dihapus, hanya dinonaktifkan. Akun nonaktif langsung keluar walaupun sesinya masih terbuka. | Nama pencatat di riwayat harus tetap ada. |
 | Database | SQLite sebagai bawaan; MySQL 8 juga didukung dan sudah diuji (semua automated test, uji proses paralel, dan trigger penolak ubah/hapus). | Penguji cukup punya PHP. SQLite cukup untuk satu gudang dengan beberapa petugas; MySQL dipakai bila aplikasi dijalankan di server. |
