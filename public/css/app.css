@@ -232,6 +232,7 @@ dialog.modal:not(:modal) { position: relative; margin: 0 0 1.25rem; } /* tanpa J
 .modal-close:hover { background: var(--blue-50); color: var(--text); text-decoration: none; }
 .modal-body { padding: 1.25rem 1.4rem 1.4rem; }
 .modal-actions { justify-content: flex-end; }
+tr.row-inactive td { color: var(--muted); }
 body:has(dialog.modal[open]:modal) { overflow: hidden; }
 @media (max-width: 640px) {
     dialog.modal {

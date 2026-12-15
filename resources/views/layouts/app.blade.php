@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title') · {{ config('app.name') }}</title>
     <link rel="icon" type="image/png" href="{{ asset('images/favicon.png') }}">
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=11">
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=12">
     {{-- Pulihkan status sidebar sebelum halaman tampil, supaya tidak berkedip. --}}
     <script>if (localStorage.getItem('sidebar') === 'collapsed') document.documentElement.classList.add('sb-collapsed');</script>
 </head>
@@ -29,8 +29,14 @@
             ],
         ];
         if ($user->isAdmin()) {
-            $menu['Pengaturan'] = [
+            $menu['Data Master'] = [
                 ['route' => 'items.index', 'active' => ['items.index', 'items.create', 'items.edit'], 'icon' => 'tag', 'label' => 'Data Barang'],
+                ['route' => ['master.index', 'kategori'], 'active' => 'master/kategori*', 'icon' => 'folder', 'label' => 'Kategori'],
+                ['route' => ['master.index', 'satuan'], 'active' => 'master/satuan*', 'icon' => 'scale', 'label' => 'Satuan'],
+                ['route' => ['master.index', 'supplier'], 'active' => 'master/supplier*', 'icon' => 'truck', 'label' => 'Supplier'],
+                ['route' => ['master.index', 'tujuan'], 'active' => 'master/tujuan*', 'icon' => 'pin', 'label' => 'Tujuan'],
+            ];
+            $menu['Pengaturan'] = [
                 ['route' => 'users.index', 'active' => ['users.*'], 'icon' => 'users', 'label' => 'Petugas'],
             ];
         }
@@ -100,6 +106,6 @@
     </main>
 @endauth
 
-<script src="{{ asset('js/app.js') }}?v=10"></script>
+<script src="{{ asset('js/app.js') }}?v=11"></script>
 </body>
 </html>

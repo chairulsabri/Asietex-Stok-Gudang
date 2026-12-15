@@ -307,7 +307,7 @@ document.querySelectorAll('select[data-searchable]').forEach(function (select, i
             if (!msg) {
                 msg = document.createElement('div');
                 msg.className = 'field-error combo-error';
-                msg.textContent = 'Pilih barang terlebih dahulu.';
+                msg.textContent = select.dataset.requiredMessage || 'Pilih barang terlebih dahulu.';
                 wrapper.insertAdjacentElement('afterend', msg);
             }
             input.focus();
@@ -401,9 +401,8 @@ document.querySelectorAll('form[data-live-search]').forEach(function (form) {
         dialog.addEventListener('close', function () {
             // Supaya modal tidak terbuka lagi saat halaman dimuat ulang.
             var url = new URL(window.location.href);
-            if (url.searchParams.has('baru') || url.searchParams.has('item')) {
-                url.searchParams.delete('baru');
-                url.searchParams.delete('item');
+            if (['baru', 'item', 'ubah'].some(function (k) { return url.searchParams.has(k); })) {
+                ['baru', 'item', 'ubah'].forEach(function (k) { url.searchParams.delete(k); });
                 window.history.replaceState(null, '', url.pathname + url.search);
             }
         });

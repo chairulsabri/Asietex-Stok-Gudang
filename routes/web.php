@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ItemController;
+use App\Http\Controllers\MasterDataController;
 use App\Http\Controllers\MovementController;
 use App\Http\Controllers\OpnameController;
 use App\Http\Controllers\PasswordResetController;
@@ -49,6 +50,14 @@ Route::middleware('auth')->group(function () {
         Route::get('/barang/{item}/ubah', [ItemController::class, 'edit'])->name('items.edit');
         Route::put('/barang/{item}', [ItemController::class, 'update'])->name('items.update');
         Route::delete('/barang/{item}', [ItemController::class, 'destroy'])->name('items.destroy');
+
+        // Data master: {type} = kategori | satuan | supplier | tujuan
+        Route::prefix('master/{type}')->whereIn('type', MasterDataController::TYPES)->name('master.')->group(function () {
+            Route::get('/', [MasterDataController::class, 'index'])->name('index');
+            Route::post('/', [MasterDataController::class, 'store'])->name('store');
+            Route::put('/{id}', [MasterDataController::class, 'update'])->whereNumber('id')->name('update');
+            Route::delete('/{id}', [MasterDataController::class, 'destroy'])->whereNumber('id')->name('destroy');
+        });
 
         Route::get('/petugas', [UserController::class, 'index'])->name('users.index');
         Route::get('/petugas/baru', [UserController::class, 'create'])->name('users.create');
