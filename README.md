@@ -1,58 +1,84 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Stok Gudang ATK
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Aplikasi pencatatan stok gudang untuk toko alat tulis Pak Hendra (Kasus C). Saldo stok selalu bisa dipercaya dan bisa ditelusuri: setiap angka berasal dari transaksi yang tercatat lengkap dengan nama petugasnya, dan transaksi tidak bisa diubah atau dihapus.
 
-## About Laravel
+## 1. Cara Menjalankan
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- **Tech stack dan versi:**
+  - PHP 8.3, Laravel 13
+  - SQLite 3 (bawaan PHP, tidak perlu server database)
+  - Tampilan: Blade + CSS/JS biasa. Tidak perlu Node.js/npm dan tidak perlu build.
+- **Prasyarat yang harus terinstall:**
+  - PHP 8.3 atau lebih baru, dengan ekstensi `pdo_sqlite`, `sqlite3`, `mbstring`, `openssl`, `fileinfo`
+  - Composer 2
+  - Git
+- **Cara mengisi konfigurasi (.env):**
+  - Cukup salin `.env.example` menjadi `.env` (dilakukan otomatis oleh `composer setup` di bawah). Nilai bawaannya sudah siap pakai:
+    - `DB_CONNECTION=sqlite`: database berupa file `database/database.sqlite`
+    - `APP_LOCALE=id`: tampilan dan pesan dalam bahasa Indonesia
+    - Zona waktu `Asia/Jakarta` (bisa diganti lewat `APP_TIMEZONE`)
+  - Opsional, untuk MySQL 8: isi `DB_CONNECTION=mysql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, lalu buat database kosongnya. Lihat catatan di bagian 4.
+- **Cara menyiapkan database:**
+  ```bash
+  git clone https://github.com/chairulsabri/Asietex-Stok-Gudang.git
+  cd Asietex-Stok-Gudang
+  composer setup
+  ```
+  `composer setup` menjalankan `composer install`, membuat `.env`, membuat `APP_KEY`, membuat file `database/database.sqlite`, lalu menjalankan `php artisan migrate:fresh --seed`. Seeder mengisi 4 akun, 15 barang ATK, dan contoh transaksi 3 bulan terakhir.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+  Untuk mengosongkan dan mengisi ulang data contoh kapan saja: `php artisan migrate:fresh --seed`
+- **Cara menjalankan aplikasi:**
+  ```bash
+  php artisan serve
+  ```
+  Buka http://localhost:8000 lalu masuk dengan salah satu akun di bagian 2.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+  Menjalankan automated test:
+  ```bash
+  php artisan test                   # 19 test: aturan stok, koreksi, rekap, anti dobel, hak akses
+  bash tests/concurrency/race.sh     # uji rebutan stok dengan 10 proses PHP yang berjalan bersamaan
+  ```
 
-## Learning Laravel
+## 2. Akun Uji Coba
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+| Role | Email | Password | Yang bisa dilakukan |
+| --- | --- | --- | --- |
+| Pemilik (admin) | hendra@tokoatk.test | password | Semua yang bisa dilakukan petugas, ditambah: menambah/mengubah data barang dan stok minimum, menambah akun petugas, mengganti kata sandi, menonaktifkan petugas |
+| Petugas | andi@tokoatk.test | password | Mencatat barang masuk dan keluar, mengoreksi salah input, stock opname, melihat stok, riwayat, kartu stok, rekap bulanan, unduh rekap |
+| Petugas | budi@tokoatk.test | password | Sama seperti Andi |
+| Petugas | citra@tokoatk.test | password | Sama seperti Andi |
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## 3. Keputusan dan Asumsi
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+Kenapa memilih kasus ini: masalah Pak Hendra pada dasarnya soal **kepercayaan pada angka**. Sumber masalahnya bukan rumus, tapi kenyataan bahwa angka di Excel bisa ditimpa siapa saja tanpa jejak. Ini bisa diselesaikan dengan desain data yang tepat: stok tidak disimpan sebagai angka yang diedit, melainkan dihitung dari daftar transaksi yang hanya bisa ditambah (ledger). Kasus ini juga menguji hal yang sering dianggap remeh di aplikasi nyata: klik dobel, sinyal putus, dua orang menyimpan bersamaan, dan input dengan tanggal mundur.
 
-## Agentic Development
+| Hal yang kurang jelas | Keputusan saya | Alasannya |
+| --- | --- | --- |
+| Bagaimana stok disimpan | Setiap perubahan stok adalah satu baris di tabel `stock_movements` (ledger). Kolom `items.stock` hanya salinan saldo yang diperbarui di transaksi database yang sama. | Saldo selalu bisa dihitung ulang dan dicocokkan dari riwayatnya, tidak ada angka yang "tiba-tiba berubah". |
+| "Tidak bisa diedit atau dihapus" itu sekuat apa | Tidak ada menu atau route untuk edit/hapus transaksi, model menolak update/delete, dan **trigger database** menolak `UPDATE`/`DELETE` pada tabel transaksi. | Kalau hanya disembunyikan di tampilan, orang yang membuka database langsung masih bisa mengubahnya. |
+| Cara koreksi salah input | Petugas membuka transaksi yang salah, mengisi "jumlah yang benar" dan alasan. Sistem mencatat transaksi koreksi sebesar selisihnya, yang menunjuk ke transaksi asli. Untuk salah barang atau salah tanggal: koreksi ke 0, lalu catat ulang yang benar. | Petugas tidak perlu menghitung selisih sendiri, dan transaksi asli beserta koreksinya tetap terlihat berdampingan. |
+| Tanggal koreksi | Koreksi berlaku di **tanggal transaksi aslinya**. Waktu koreksi dicatat terpisah di kolom "dicatat". | Saldo historis menjadi benar. Rekap bulan lalu memang bisa berubah karena koreksi, tetapi rantai saldo awal = saldo akhir bulan sebelumnya tetap terjaga, dan koreksinya terlihat jelas di kartu stok. |
+| Siapa boleh mengoreksi | Semua petugas, dengan alasan wajib diisi. | Koreksi tercatat atas nama yang mengoreksi dan tidak bisa dihapus, jadi tetap bisa diawasi. Kalau harus menunggu pemilik, petugas cenderung mengakali dengan transaksi palsu. |
+| Mencegah transaksi dobel | Setiap formulir membawa kode unik (idempotency key) yang disimpan dengan indeks unik. Kiriman kedua dengan kode yang sama tidak dicatat lagi, dan petugas mendapat pesan "sudah tersimpan sebelumnya". Tombol Simpan juga dikunci setelah ditekan, dan formulir menampilkan 5 transaksi terakhir petugas itu. | Klik dobel dan kirim ulang karena sinyal putus mengirim kode yang sama. Daftar transaksi terakhir membantu petugas memastikan transaksinya sudah masuk sebelum mencatat ulang. |
+| Dua petugas mengeluarkan stok terakhir bersamaan | Baris barang dikunci di awal transaksi database (`UPDATE` dulu, lalu `SELECT ... FOR UPDATE`), lalu saldo dicek. Permintaan kedua menunggu, lalu melihat stok yang sudah berkurang dan ditolak. | Diuji dengan 10 proses paralel sungguhan (`tests/concurrency/race.sh`): stok 3 hasilnya 3 berhasil dan 7 ditolak. |
+| Transaksi bertanggal mundur | Diizinkan (petugas sering telat input), tetapi barang keluar ditolak kalau membuat saldo minus di tanggal itu **atau di tanggal mana pun sesudahnya**. Pesan error menyebut tanggal yang akan minus. Tanggal di masa depan tidak diizinkan. | Ini masalah lanjutan no. 1. Tanpa pengecekan ke depan, input mundur bisa membuat saldo minggu lalu minus walaupun saldo hari ini cukup. |
+| Urutan transaksi di hari yang sama | Diurutkan sesuai urutan pencatatan. Barang keluar yang dicatat sebelum barang masuk di hari yang sama dianggap terjadi lebih dulu. | Lebih ketat dan konsisten dengan saldo berjalan di kartu stok. Kalau ditolak, petugas cukup mencatat barang masuknya dulu. |
+| Arti "di bawah stok minimum" | Barang ditandai "Perlu dipesan" kalau stok **≤** stok minimum, dan "Habis" kalau stoknya 0. Barang-barang ini selalu tampil paling atas, dengan jumlahnya di menu. | Saat stok tepat di angka minimum, itulah saatnya memesan. Menunggu sampai di bawahnya berarti sudah terlambat. |
+| Stock opname | Petugas mengisi hasil hitung fisik di daftar barang (kolom yang dikosongkan berarti tidak dihitung). Sistem membuat transaksi "Opname" sebesar selisihnya, **bertanggal hari ini**. Barang yang hasilnya cocok tetap dicatat dengan selisih 0 sebagai bukti sudah dicek. | Hasil hitung fisik berlaku untuk saat ini, sehingga opname bertanggal mundur tidak masuk akal. |
+| Kolom di rekap bulanan | Saldo awal, Masuk, Keluar, **Penyesuaian Opname**, Saldo akhir. Koreksi masuk ke kolom Masuk/Keluar sesuai transaksi yang dikoreksi. | Opname bukan barang masuk atau keluar. Kalau dicampur, Pak Hendra tidak bisa melihat berapa selisih yang ditemukan saat opname. |
+| Format unduhan rekap | CSV dengan pemisah titik koma (`;`) dan UTF-8 BOM. | Langsung terbuka rapi di Excel berpengaturan Indonesia, tanpa menambah library. |
+| Jumlah barang | Bilangan bulat. | Barang ATK dihitung per pcs/rim/box/pak. Satuan diatur per barang. |
+| Supplier dan tujuan | Wajib diisi, dengan saran isian dari yang pernah dipakai. | Kolom ini memang ada di Excel Pak Hendra dan dibutuhkan untuk menelusuri asal-usul barang. |
+| Data barang | Hanya pemilik yang menambah/mengubah barang. Kode barang tidak bisa diubah. Barang yang sudah punya transaksi tidak bisa dihapus. Saat menambah barang, bisa langsung diisi "stok awal" untuk memindahkan saldo dari Excel. | Kode adalah kunci penelusuran. Stok awal dicatat sebagai transaksi juga, sehingga asal-usulnya tetap terlihat. |
+| Akun petugas | Tidak bisa dihapus, hanya dinonaktifkan. Akun nonaktif langsung keluar walaupun sesinya masih terbuka. | Nama pencatat di riwayat harus tetap ada. |
+| Database | SQLite sebagai bawaan. | Penguji cukup punya PHP. SQLite cukup untuk satu gudang dengan beberapa petugas, dan penguncian sudah diuji dengan proses paralel. |
+| Tampilan | Server-rendered (Blade), CSS sendiri, sedikit JavaScript. Bisa dipakai di HP. | Petugas gudang mungkin mencatat dari HP. Tanpa build step, aplikasi lebih mudah dijalankan dan dirawat. |
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## 4. Yang Belum Selesai
 
-```bash
-composer require laravel/boost --dev
+Bagian yang belum selesai atau masih bermasalah (kalau ada):
 
-php artisan boost:install
-```
-
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
-
-## Contributing
-
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- **MySQL belum diuji langsung.** Kodenya sudah mendukung MySQL 8 (trigger penolak edit/hapus dan penguncian `SELECT ... FOR UPDATE`), tetapi semua pengujian saya jalankan di SQLite karena MySQL tidak tersedia di mesin saya. Untuk penilaian, gunakan konfigurasi SQLite bawaan.
+- Opname dihitung terhadap stok sistem **saat disimpan**. Kalau ada barang keluar yang dicatat di antara penghitungan fisik dan penyimpanan, selisihnya bisa salah. Ini dijelaskan di layar dan di panduan (opname sebaiknya dilakukan saat tidak ada barang keluar-masuk), tetapi tidak dicegah oleh sistem.
+- Pencegahan dobel bekerja per formulir. Kalau petugas menutup halaman lalu membuka formulir baru dan mencatat ulang transaksi yang sebenarnya sudah masuk, sistem menganggapnya transaksi baru. Untuk mengurangi risiko ini, formulir menampilkan 5 transaksi terakhir petugas itu.
+- Belum ada fitur lupa kata sandi lewat email. Kata sandi petugas diganti oleh pemilik di menu Petugas.
