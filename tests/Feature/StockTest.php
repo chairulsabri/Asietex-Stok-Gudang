@@ -2,8 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\Category;
+use App\Models\Destination;
 use App\Models\Item;
 use App\Models\StockMovement;
+use App\Models\Supplier;
+use App\Models\Unit;
 use App\Models\User;
 use App\Services\StockLedger;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -26,6 +30,17 @@ class StockTest extends TestCase
         Carbon::setTestNow('2026-12-15 10:00:00');
 
         $this->petugas = User::factory()->create(['name' => 'Andi', 'role' => User::ROLE_PETUGAS]);
+
+        // Data master yang dipakai di test.
+        foreach (['pcs', 'rim', 'pak'] as $unit) {
+            Unit::create(['name' => $unit]);
+        }
+        foreach (['CV Sinar', 'UD Maju'] as $name) {
+            Supplier::create(['name' => $name]);
+        }
+        foreach (['Toko depan', 'Toko', 'X'] as $name) {
+            Destination::create(['name' => $name]);
+        }
         $this->item = Item::create(['code' => 'KRT-A4', 'name' => 'Kertas A4', 'unit' => 'rim', 'min_stock' => 5]);
     }
 
@@ -120,6 +135,117 @@ class StockTest extends TestCase
         // Ditolak: kembali ke halaman dengan modal terbuka dan pesan error di dalamnya.
         $this->from('/transaksi/keluar/baru')->followingRedirects()->keluar(5)->assertOk()
             ->assertSee('aria-labelledby="movement-dialog-title"  open', false)->assertSee('tidak cukup untuk mengeluarkan 5 rim');
+    }
+
+    // Data master
+
+    public function test_hanya_pemilik_yang_mengelola_data_master(): void
+    {
+        $owner = User::factory()->create(['role' => User::ROLE_ADMIN]);
+
+        foreach (['kategori', 'satuan', 'supplier', 'tujuan'] as $type) {
+            $this->actingAs($owner)->get("/master/{$type}")->assertOk();
+            $this->actingAs($owner)->get("/master/{$type}?baru=1")->assertOk()->assertSee('master-dialog-title"  open', false);
+            $this->actingAs($this->petugas)->get("/master/{$type}")->assertForbidden();
+            $this->actingAs($this->petugas)->post("/master/{$type}", ['name' => 'Coba'])->assertForbidden();
+        }
+        $this->actingAs($owner)->get('/master/lainnya')->assertNotFound();
+
+        $this->actingAs($owner)->post('/master/supplier', ['name' => 'PT Baru', 'phone' => '0812', 'address' => 'Jl. A'])
+            ->assertRedirect('/master/supplier');
+        $this->assertDatabaseHas('suppliers', ['name' => 'PT Baru', 'phone' => '0812', 'is_active' => true]);
+
+        // Nama tidak boleh kembar.
+        $this->actingAs($owner)->post('/master/supplier', ['name' => 'PT Baru'])->assertSessionHasErrors('name');
+
+        $this->actingAs($owner)->get('/master/supplier?q=baru')->assertOk()->assertSee('PT Baru')->assertDontSee('UD Maju');
+    }
+
+    public function test_transaksi_hanya_boleh_memakai_supplier_dan_tujuan_aktif_dari_data_master(): void
+    {
+        $this->actingAs($this->petugas)->post('/transaksi/masuk', [
+            'idempotency_key' => (string) Str::uuid(), 'item_id' => $this->item->id, 'date' => '2026-12-01', 'quantity' => 5, 'supplier' => 'Toko Asal',
+        ])->assertSessionHasErrors(['supplier' => 'Supplier ini tidak ada di daftar atau sudah nonaktif. Pilih dari daftar, atau minta pemilik menambahkannya di Data Master.']);
+
+        Supplier::where('name', 'UD Maju')->update(['is_active' => false]);
+        $this->actingAs($this->petugas)->post('/transaksi/masuk', [
+            'idempotency_key' => (string) Str::uuid(), 'item_id' => $this->item->id, 'date' => '2026-12-01', 'quantity' => 5, 'supplier' => 'UD Maju',
+        ])->assertSessionHasErrors('supplier');
+        $this->actingAs($this->petugas)->get('/transaksi/masuk/baru')->assertSee('CV Sinar')->assertDontSee('UD Maju');
+
+        $this->masuk(10)->assertSessionHasNoErrors();
+        $this->actingAs($this->petugas)->post('/transaksi/keluar', [
+            'idempotency_key' => (string) Str::uuid(), 'item_id' => $this->item->id, 'date' => '2026-12-10', 'quantity' => 1, 'destination' => 'Gudang lain',
+        ])->assertSessionHasErrors('destination');
+        $this->assertSame(10, $this->stock());
+    }
+
+    public function test_data_master_yang_sudah_dipakai_tidak_bisa_dihapus_atau_diganti_namanya(): void
+    {
+        $owner = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $this->masuk(10);
+        $used = Supplier::where('name', 'CV Sinar')->sole();
+        $unused = Supplier::where('name', 'UD Maju')->sole();
+
+        $this->actingAs($owner)->delete("/master/supplier/{$used->id}")->assertSessionHas('error');
+        $this->assertModelExists($used);
+
+        $this->actingAs($owner)->from("/master/supplier?ubah={$used->id}")
+            ->put("/master/supplier/{$used->id}", ['name' => 'CV Sinar Baru', 'is_active' => '1'])->assertSessionHasErrors('name');
+
+        // Yang boleh: ubah telepon dan nonaktifkan.
+        $this->actingAs($owner)->put("/master/supplier/{$used->id}", ['name' => 'CV Sinar', 'phone' => '0899', 'is_active' => '0'])
+            ->assertSessionHasNoErrors();
+        $this->assertFalse($used->fresh()->is_active);
+        $this->assertSame('0899', $used->fresh()->phone);
+
+        $this->actingAs($owner)->delete("/master/supplier/{$unused->id}")->assertSessionHas('success');
+        $this->assertModelMissing($unused);
+    }
+
+    public function test_ganti_nama_satuan_ikut_mengganti_barang_dan_satuan_terpakai_tidak_bisa_dihapus(): void
+    {
+        $owner = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $rim = Unit::where('name', 'rim')->sole();
+
+        $this->actingAs($owner)->delete("/master/satuan/{$rim->id}")->assertSessionHas('error');
+        $this->actingAs($owner)->put("/master/satuan/{$rim->id}", ['name' => 'Rim', 'is_active' => '1'])->assertSessionHasNoErrors();
+        $this->assertSame('Rim', $this->item->fresh()->unit);
+    }
+
+    public function test_barang_memakai_satuan_dan_kategori_dari_data_master(): void
+    {
+        $owner = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $kertas = Category::create(['name' => 'Kertas']);
+        $lama = Category::create(['name' => 'Lama', 'is_active' => false]);
+
+        $this->actingAs($owner)->post('/barang', ['code' => 'X-1', 'name' => 'Barang X', 'unit' => 'kodi', 'min_stock' => 1])
+            ->assertSessionHasErrors('unit');
+        $this->actingAs($owner)->post('/barang', ['code' => 'X-1', 'name' => 'Barang X', 'unit' => 'pcs', 'min_stock' => 1, 'category_id' => $lama->id])
+            ->assertSessionHasErrors('category_id');
+
+        $this->actingAs($owner)->put("/barang/{$this->item->id}", ['name' => 'Kertas A4', 'unit' => 'rim', 'min_stock' => 5, 'category_id' => $kertas->id])
+            ->assertSessionHasNoErrors();
+        $this->assertSame($kertas->id, $this->item->fresh()->category_id);
+
+        // Satuan nonaktif yang sedang dipakai barang tetap boleh disimpan untuk barang itu.
+        Unit::where('name', 'rim')->update(['is_active' => false]);
+        $this->actingAs($owner)->put("/barang/{$this->item->id}", ['name' => 'Kertas A4 Putih', 'unit' => 'rim', 'min_stock' => 5])
+            ->assertSessionHasNoErrors();
+    }
+
+    public function test_stok_dan_rekap_bisa_disaring_per_kategori(): void
+    {
+        $kertas = Category::create(['name' => 'Kertas']);
+        $tulis = Category::create(['name' => 'Alat Tulis']);
+        $this->item->update(['category_id' => $kertas->id]);
+        Item::create(['code' => 'PLP', 'name' => 'Pulpen', 'unit' => 'pak', 'min_stock' => 1, 'category_id' => $tulis->id]);
+
+        $this->actingAs($this->petugas)->get("/?kategori={$tulis->id}")->assertOk()->assertSee('Pulpen')->assertDontSee('Kertas A4');
+        $this->actingAs($this->petugas)->get("/rekap?bulan=2026-12&kategori={$kertas->id}")->assertOk()->assertSee('Kertas A4')->assertDontSee('Pulpen');
+        $csv = $this->actingAs($this->petugas)->get("/rekap/unduh?bulan=2026-12&kategori={$kertas->id}")->assertOk()->streamedContent();
+        $this->assertStringContainsString('Kategori Kertas', $csv);
+        $this->assertStringNotContainsString('Pulpen', $csv);
     }
 
     public function test_tanggal_di_masa_depan_ditolak(): void
