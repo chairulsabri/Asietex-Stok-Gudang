@@ -2,7 +2,8 @@
 
 /**
  * Uji rebutan stok dengan proses PHP sungguhan yang berjalan bersamaan.
- * Dipanggil oleh race.sh; memakai database SQLite terpisah (database/race.sqlite).
+ * Dipanggil oleh race.sh. Bawaan: database SQLite terpisah (database/race.sqlite).
+ * Untuk MySQL, set DB_CONNECTION=mysql dan DB_DATABASE ke database uji yang boleh dikosongkan.
  *
  *   php tests/concurrency/race.php setup <stok>
  *   php tests/concurrency/race.php out <idempotency-key>
@@ -17,12 +18,16 @@ use App\Services\StockLedger;
 use Illuminate\Contracts\Console\Kernel;
 
 $database = __DIR__.'/../../database/race.sqlite';
-putenv('DB_CONNECTION=sqlite');
-putenv("DB_DATABASE={$database}");
+$mysql = getenv('DB_CONNECTION') === 'mysql';
+
+if (! $mysql) {
+    putenv('DB_CONNECTION=sqlite');
+    putenv("DB_DATABASE={$database}");
+}
 
 [$script, $command] = $argv + [null, null];
 
-if ($command === 'setup') {
+if ($command === 'setup' && ! $mysql) {
     @unlink($database);
     touch($database);
 }
@@ -33,7 +38,7 @@ $app->make(Kernel::class)->bootstrap();
 
 switch ($command) {
     case 'setup':
-        Illuminate\Support\Facades\Artisan::call('migrate', ['--force' => true]);
+        Illuminate\Support\Facades\Artisan::call($mysql ? 'migrate:fresh' : 'migrate', ['--force' => true]);
         $user = User::create(['name' => 'Penguji', 'email' => 'race@test', 'password' => 'x']);
         $item = Item::create(['code' => 'RACE', 'name' => 'Barang Rebutan', 'unit' => 'pcs', 'min_stock' => 0]);
         app(StockLedger::class)->record('in', $item, ['date' => date('Y-m-d'), 'quantity' => (int) $argv[2], 'supplier' => 'Uji'], $user, 'setup');

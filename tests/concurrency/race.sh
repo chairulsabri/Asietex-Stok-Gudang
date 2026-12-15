@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Uji rebutan stok terakhir dan klik dobel dengan proses yang berjalan bersamaan.
 # Jalankan dari root project: bash tests/concurrency/race.sh
+# Di MySQL: DB_CONNECTION=mysql DB_DATABASE=stok-gudang-test bash tests/concurrency/race.sh
+#   (database itu dikosongkan; host/port/user/password diambil dari .env)
 set -e
 cd "$(dirname "$0")/../.."
 RACE="php tests/concurrency/race.php"

@@ -45,6 +45,12 @@ class StockTest extends TestCase
         ]);
     }
 
+    /** Posisi ledger saat halaman opname dibuka. */
+    private function since(): int
+    {
+        return (int) StockMovement::max('id');
+    }
+
     private function stock(): int
     {
         return $this->item->fresh()->stock;
@@ -236,7 +242,7 @@ class StockTest extends TestCase
         $key = (string) Str::uuid();
         foreach (range(1, 3) as $_) {
             $this->actingAs($this->petugas)->post('/opname', [
-                'idempotency_key' => $key, 'counts' => [$this->item->id => 6],
+                'idempotency_key' => $key, 'since' => $this->since(), 'counts' => [$this->item->id => 6],
             ]);
         }
         $this->assertSame(1, StockMovement::where('type', 'opname')->count());
@@ -280,7 +286,7 @@ class StockTest extends TestCase
         $other = Item::create(['code' => 'PLP', 'name' => 'Pulpen', 'unit' => 'pak', 'min_stock' => 1]);
 
         $this->actingAs($this->petugas)->post('/opname', [
-            'idempotency_key' => (string) Str::uuid(),
+            'idempotency_key' => (string) Str::uuid(), 'since' => $this->since(),
             'counts' => [$this->item->id => 17, $other->id => ''],
         ])->assertSessionHas('success');
 
@@ -335,6 +341,107 @@ class StockTest extends TestCase
             ->assertSee('UD Maju')->assertDontSee('Faktur 4521');
         $this->actingAs($this->petugas)->get('/riwayat?q=tidakada')->assertOk()
             ->assertSee('Tidak ada transaksi yang cocok dengan saringan.');
+    }
+
+    public function test_opname_ditolak_bila_ada_transaksi_setelah_halaman_dibuka(): void
+    {
+        $this->masuk(20);
+        $pulpen = Item::create(['code' => 'PLP', 'name' => 'Pulpen', 'unit' => 'pak', 'min_stock' => 1]);
+        $this->actingAs($this->petugas)->post('/transaksi/masuk', [
+            'idempotency_key' => (string) Str::uuid(), 'item_id' => $pulpen->id, 'date' => '2026-12-01', 'quantity' => 5, 'supplier' => 'UD Maju',
+        ]);
+        $since = $this->since(); // halaman opname dibuka, petugas mulai menghitung: kertas 20, pulpen 5
+        $this->keluar(3);         // sementara itu kertas keluar 3
+
+        $this->from('/opname')->actingAs($this->petugas)->post('/opname', [
+            'idempotency_key' => (string) Str::uuid(), 'since' => $since,
+            'counts' => [$this->item->id => 20, $pulpen->id => 4],
+        ])->assertRedirect('/opname')
+            ->assertSessionHasErrors(['counts', "counts.{$this->item->id}"])
+            ->assertSessionHasInput("counts.{$pulpen->id}", 4)
+            ->assertSessionMissing("_old_input.counts.{$this->item->id}");
+
+        // Tidak ada yang tersimpan, termasuk pulpen yang tidak berubah.
+        $this->assertSame(0, StockMovement::where('type', 'opname')->count());
+        $this->assertSame(17, $this->stock());
+
+        // Halaman dibuka ulang dengan stok terbaru, hasil hitung ulang diterima.
+        $this->actingAs($this->petugas)->post('/opname', [
+            'idempotency_key' => (string) Str::uuid(), 'since' => $this->since(),
+            'counts' => [$this->item->id => 16, $pulpen->id => 4],
+        ])->assertSessionHas('success');
+        $this->assertSame(16, $this->stock());
+        $this->assertSame(4, $pulpen->fresh()->stock);
+    }
+
+    public function test_transaksi_serupa_dari_formulir_baru_diminta_konfirmasi(): void
+    {
+        $this->masuk(10);
+        $this->keluar(3)->assertSessionHas('success');
+
+        // Petugas membuka formulir baru dan mencatat ulang transaksi yang sama.
+        $this->from('/transaksi/keluar/baru')->keluar(3)
+            ->assertRedirect('/transaksi/keluar/baru')
+            ->assertSessionHas('duplicateWarning')
+            ->assertSessionHasInput('quantity', 3);
+        $this->assertSame(1, StockMovement::where('type', 'out')->count());
+
+        // Jumlah lain tidak dianggap dobel.
+        $this->keluar(2)->assertSessionHas('success');
+
+        // Kalau memang transaksi lain, petugas mengonfirmasi dan transaksinya tersimpan.
+        $this->actingAs($this->petugas)->post('/transaksi/keluar', [
+            'idempotency_key' => (string) Str::uuid(), 'item_id' => $this->item->id, 'date' => '2026-12-10',
+            'quantity' => 3, 'destination' => 'Toko depan', 'confirm_duplicate' => '1',
+        ])->assertSessionHas('success');
+        $this->assertSame(2, $this->stock());
+
+        // Setelah 30 menit tidak lagi dianggap dobel.
+        Carbon::setTestNow('2026-12-15 10:31:00');
+        $this->keluar(2)->assertSessionHas('success');
+    }
+
+    // Lupa kata sandi
+
+    public function test_lupa_kata_sandi_mengirim_tautan_dan_kata_sandi_bisa_diganti(): void
+    {
+        \Illuminate\Support\Facades\Notification::fake();
+        $user = User::factory()->create(['email' => 'andi@test', 'password' => 'lama12345']);
+
+        $this->get('/login')->assertSee('Lupa kata sandi?');
+        $this->get('/lupa-sandi')->assertOk();
+        $this->post('/lupa-sandi', ['email' => 'andi@test'])->assertSessionHas('success');
+
+        $token = null;
+        \Illuminate\Support\Facades\Notification::assertSentTo($user, \Illuminate\Auth\Notifications\ResetPassword::class,
+            function ($notification) use (&$token) {
+                $token = $notification->token;
+
+                return true;
+            });
+
+        $this->get("/atur-sandi/{$token}?email=andi@test")->assertOk()->assertSee('andi@test');
+        $this->post('/atur-sandi', [
+            'token' => $token, 'email' => 'andi@test', 'password' => 'baru12345', 'password_confirmation' => 'baru12345',
+        ])->assertRedirect('/login')->assertSessionHas('success');
+
+        $this->post('/login', ['email' => 'andi@test', 'password' => 'baru12345']);
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_lupa_kata_sandi_tidak_membocorkan_email_dan_tidak_untuk_akun_nonaktif(): void
+    {
+        \Illuminate\Support\Facades\Notification::fake();
+        $inactive = User::factory()->create(['email' => 'lama@test', 'is_active' => false]);
+
+        $this->post('/lupa-sandi', ['email' => 'tidakada@test'])->assertSessionHas('success');
+        $this->post('/lupa-sandi', ['email' => 'lama@test'])->assertSessionHas('success');
+
+        \Illuminate\Support\Facades\Notification::assertNothingSent();
+
+        $this->post('/atur-sandi', [
+            'token' => 'palsu', 'email' => $this->petugas->email, 'password' => 'baru12345', 'password_confirmation' => 'baru12345',
+        ])->assertSessionHasErrors('email');
     }
 
     // Akses
