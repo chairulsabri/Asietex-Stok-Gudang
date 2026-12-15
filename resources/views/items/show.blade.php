@@ -82,7 +82,13 @@
                 <tr><td colspan="8" class="muted">Tidak ada transaksi di bulan ini.</td></tr>
             @endforelse
             <tr class="row-summary">
-                <td colspan="5">Saldo akhir {{ $month->copy()->endOfMonth()->translatedFormat('d F Y') }}</td>
+                <td colspan="5">
+                    @if ($month->isSameMonth(now()))
+                        Saldo hari ini, {{ now()->translatedFormat('d F Y') }}
+                    @else
+                        Saldo akhir {{ $month->copy()->endOfMonth()->translatedFormat('d F Y') }}
+                    @endif
+                </td>
                 <td class="num">{{ angka($card['closing']) }}</td>
                 <td colspan="2"></td>
             </tr>

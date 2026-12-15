@@ -176,3 +176,13 @@ nav .d-sm-flex > div:first-child { margin-bottom: .25rem; }
     body { background: #fff; }
     .card { border: 0; padding: 0; }
 }
+
+/* HP: brand + akun di baris atas, menu satu baris yang bisa digeser */
+@media (max-width: 760px) {
+    .topbar-inner { gap: .5rem; }
+    .userbox { margin-left: auto; font-size: .8rem; }
+    .nav { order: 3; width: 100%; flex: none; flex-wrap: nowrap; overflow-x: auto; padding-bottom: .2rem; }
+    .nav a { white-space: nowrap; }
+    .container { padding-top: 1rem; }
+    h1 { font-size: 1.3rem; }
+}
