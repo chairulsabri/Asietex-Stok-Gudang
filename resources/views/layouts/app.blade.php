@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title') · {{ config('app.name') }}</title>
     <link rel="icon" type="image/png" href="{{ asset('images/favicon.png') }}">
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=7">
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=8">
     {{-- Pulihkan status sidebar sebelum halaman tampil, supaya tidak berkedip. --}}
     <script>if (localStorage.getItem('sidebar') === 'collapsed') document.documentElement.classList.add('sb-collapsed');</script>
 </head>
@@ -100,6 +100,6 @@
     </main>
 @endauth
 
-<script src="{{ asset('js/app.js') }}?v=7"></script>
+<script src="{{ asset('js/app.js') }}?v=8"></script>
 </body>
 </html>

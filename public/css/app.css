@@ -356,6 +356,7 @@ input[readonly] { background: #f1f5f9; }
 .combo-list [role=option][aria-selected=true] .combo-label { font-weight: 600; color: var(--blue-700); }
 .combo-list mark { background: #fde68a; color: inherit; border-radius: 3px; padding: 0 1px; }
 .combo-empty { padding: .7rem; color: var(--muted); }
+.combo-list .combo-all { color: var(--muted); font-style: italic; border-bottom: 1px solid var(--border); border-radius: 8px 8px 0 0; }
 
 /* Pesan */
 .alert {

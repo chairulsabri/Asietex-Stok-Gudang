@@ -312,6 +312,31 @@ class StockTest extends TestCase
         $ledger->record('out', $item, $data, User::factory()->create(), (string) Str::uuid());
     }
 
+    public function test_riwayat_bisa_dicari_dengan_kata_kunci_dan_disaring_per_barang(): void
+    {
+        $this->actingAs($this->petugas)->post('/transaksi/masuk', [
+            'idempotency_key' => (string) Str::uuid(), 'item_id' => $this->item->id, 'date' => '2026-12-01',
+            'quantity' => 10, 'supplier' => 'CV Sinar', 'note' => 'Faktur 4521',
+        ]);
+        $this->keluar(2);
+        $pulpen = Item::create(['code' => 'PLP', 'name' => 'Pulpen', 'unit' => 'pak', 'min_stock' => 1]);
+        $this->actingAs($this->petugas)->post('/transaksi/masuk', [
+            'idempotency_key' => (string) Str::uuid(), 'item_id' => $pulpen->id, 'date' => '2026-12-02',
+            'quantity' => 5, 'supplier' => 'UD Maju',
+        ]);
+
+        $this->actingAs($this->petugas)->get('/riwayat?q=4521')->assertOk()
+            ->assertSee('Faktur 4521')->assertDontSee('Toko depan')->assertDontSee('UD Maju');
+        $this->actingAs($this->petugas)->get('/riwayat?q=toko')->assertOk()
+            ->assertSee('Toko depan')->assertDontSee('UD Maju');
+        $this->actingAs($this->petugas)->get('/riwayat?q=plp')->assertOk()
+            ->assertSee('UD Maju')->assertDontSee('CV Sinar');
+        $this->actingAs($this->petugas)->get("/riwayat?item={$pulpen->id}")->assertOk()
+            ->assertSee('UD Maju')->assertDontSee('Faktur 4521');
+        $this->actingAs($this->petugas)->get('/riwayat?q=tidakada')->assertOk()
+            ->assertSee('Tidak ada transaksi yang cocok dengan saringan.');
+    }
+
     // Akses
 
     public function test_petugas_tidak_bisa_membuka_halaman_pemilik(): void

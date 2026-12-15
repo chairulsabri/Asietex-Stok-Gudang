@@ -68,6 +68,7 @@ class MovementController extends Controller
     public function index(Request $request)
     {
         $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
             'item' => ['nullable', 'integer'],
             'type' => ['nullable', 'in:in,out,opname,koreksi'],
             'user' => ['nullable', 'integer'],
@@ -75,7 +76,18 @@ class MovementController extends Controller
             'to' => ['nullable', 'date_format:Y-m-d'],
         ]);
 
+        $keyword = trim($filters['q'] ?? '');
+
         $movements = StockMovement::with(['item', 'user', 'original'])
+            // Kata kunci dicari di keterangan, supplier, tujuan, serta kode/nama barang.
+            ->when($keyword !== '', function ($q) use ($keyword) {
+                $like = '%'.$keyword.'%';
+                $q->where(fn ($q) => $q
+                    ->where('note', 'like', $like)
+                    ->orWhere('supplier', 'like', $like)
+                    ->orWhere('destination', 'like', $like)
+                    ->orWhereHas('item', fn ($q) => $q->where('name', 'like', $like)->orWhere('code', 'like', $like)));
+            })
             ->when($filters['item'] ?? null, fn ($q, $id) => $q->where('item_id', $id))
             ->when($filters['type'] ?? null, fn ($q, $type) => $type === 'koreksi'
                 ? $q->whereNotNull('corrects_id')

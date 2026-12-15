@@ -11,9 +11,14 @@
 
 <div class="card">
     <form method="GET" class="filters">
-        <div>
+        <div style="flex: 1 1 220px">
+            <label for="q">Kata kunci</label>
+            <input type="search" id="q" name="q" value="{{ $filters['q'] ?? '' }}" maxlength="100"
+                   placeholder="Faktur, supplier, tujuan…">
+        </div>
+        <div style="flex: 1 1 240px">
             <label for="item">Barang</label>
-            <select id="item" name="item">
+            <select id="item" name="item" data-searchable data-placeholder="Ketik kode atau nama barang…">
                 <option value="">Semua barang</option>
                 @foreach ($items as $item)
                     <option value="{{ $item->id }}" @selected(($filters['item'] ?? null) == $item->id)>{{ $item->name }} ({{ $item->code }})</option>
@@ -29,9 +34,9 @@
                 @endforeach
             </select>
         </div>
-        <div>
+        <div style="flex: 0 1 200px">
             <label for="user">Dicatat oleh</label>
-            <select id="user" name="user">
+            <select id="user" name="user" data-searchable data-placeholder="Ketik nama petugas…">
                 <option value="">Semua petugas</option>
                 @foreach ($users as $user)
                     <option value="{{ $user->id }}" @selected(($filters['user'] ?? null) == $user->id)>{{ $user->name }}</option>
@@ -94,7 +99,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="8" class="muted">Belum ada transaksi.</td></tr>
+                <tr><td colspan="8" class="muted">{{ array_filter($filters) ? 'Tidak ada transaksi yang cocok dengan saringan.' : 'Belum ada transaksi.' }}</td></tr>
             @endforelse
             </tbody>
         </table>

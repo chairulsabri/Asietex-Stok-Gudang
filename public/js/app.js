@@ -136,12 +136,14 @@ function escapeHtml(text) {
 
 document.querySelectorAll('select[data-searchable]').forEach(function (select, index) {
     var listId = 'combo-list-' + index;
-    var options = Array.prototype.filter.call(select.options, function (o) { return o.value !== ''; }).map(function (o) {
+    // Pilihan kosong ("Semua barang") ikut ditampilkan bila select tidak wajib diisi, untuk menghapus saringan.
+    var allowEmpty = !select.required;
+    var options = Array.prototype.filter.call(select.options, function (o) { return o.value !== '' || allowEmpty; }).map(function (o) {
         return {
             value: o.value,
             label: o.textContent.trim(),
             haystack: o.textContent.trim().toLowerCase(),
-            stock: Number(o.dataset.stock),
+            stock: o.dataset.stock === undefined ? null : Number(o.dataset.stock),
             min: Number(o.dataset.min),
             unit: o.dataset.unit || ''
         };
@@ -166,7 +168,7 @@ document.querySelectorAll('select[data-searchable]').forEach(function (select, i
     var input = wrapper.querySelector('.combo-input');
     var list = wrapper.querySelector('.combo-list');
     input.id = select.id + '-cari';
-    input.placeholder = select.dataset.placeholder || 'Ketik kode atau nama barang…';
+    input.placeholder = select.dataset.placeholder || 'Ketik untuk mencari…';
     if (select.classList.contains('is-invalid')) input.classList.add('is-invalid');
     var label = document.querySelector('label[for="' + select.id + '"]');
     if (label) label.htmlFor = input.id;
@@ -176,7 +178,7 @@ document.querySelectorAll('select[data-searchable]').forEach(function (select, i
 
     function selectedLabel() {
         var o = select.options[select.selectedIndex];
-        return o && o.value ? o.textContent.trim() : '';
+        return o && (o.value || allowEmpty) ? o.textContent.trim() : '';
     }
 
     function highlight(text, terms) {
@@ -202,11 +204,15 @@ document.querySelectorAll('select[data-searchable]').forEach(function (select, i
         }
 
         list.innerHTML = shown.map(function (o, i) {
-            var cls = o.stock <= 0 ? 'badge-empty' : (o.stock <= o.min ? 'badge-low' : 'badge-ok');
+            var badge = '';
+            if (o.stock !== null) {
+                var cls = o.stock <= 0 ? 'badge-empty' : (o.stock <= o.min ? 'badge-low' : 'badge-ok');
+                badge = '<span class="badge ' + cls + '">' + o.stock.toLocaleString('id-ID') + ' ' + escapeHtml(o.unit) + '</span>';
+            }
             return '<li role="option" id="' + listId + '-' + i + '" data-index="' + i + '"' +
+                (o.value === '' ? ' class="combo-all"' : '') +
                 (o.value === select.value ? ' aria-selected="true"' : '') + '>' +
-                '<span class="combo-label">' + highlight(o.label, terms) + '</span>' +
-                '<span class="badge ' + cls + '">' + o.stock.toLocaleString('id-ID') + ' ' + escapeHtml(o.unit) + '</span></li>';
+                '<span class="combo-label">' + highlight(o.label, terms) + '</span>' + badge + '</li>';
         }).join('');
 
         var current = shown.findIndex(function (o) { return o.value === select.value; });
