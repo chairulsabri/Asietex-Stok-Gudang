@@ -20,6 +20,11 @@ class User extends Authenticatable
 
     public const ROLE_PETUGAS = 'petugas';
 
+    protected $attributes = [
+        'role' => self::ROLE_PETUGAS,
+        'is_active' => true,
+    ];
+
     protected function casts(): array
     {
         return [

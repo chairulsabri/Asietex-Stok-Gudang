@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Item;
 use App\Services\StockLedger;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -41,7 +42,7 @@ class OpnameController extends Controller
 
         [$movements, $created] = $ledger->opname($counts, $data['note'] ?? null, $request->user(), $data['idempotency_key']);
 
-        $summary = collect($movements)->load('item')->map(fn ($m) => [
+        $summary = (new EloquentCollection($movements))->load('item')->map(fn ($m) => [
             'item' => $m->item->label(),
             'unit' => $m->item->unit,
             'difference' => $m->quantity,

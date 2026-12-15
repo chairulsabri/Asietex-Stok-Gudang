@@ -1,0 +1,356 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Item;
+use App\Models\StockMovement;
+use App\Models\User;
+use App\Services\StockLedger;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class StockTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $petugas;
+
+    private Item $item;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Carbon::setTestNow('2026-12-15 10:00:00');
+
+        $this->petugas = User::factory()->create(['name' => 'Andi', 'role' => User::ROLE_PETUGAS]);
+        $this->item = Item::create(['code' => 'KRT-A4', 'name' => 'Kertas A4', 'unit' => 'rim', 'min_stock' => 5]);
+    }
+
+    private function masuk(int $qty, string $date = '2026-12-01', ?string $key = null)
+    {
+        return $this->actingAs($this->petugas)->post('/transaksi/masuk', [
+            'idempotency_key' => $key ?? (string) Str::uuid(),
+            'item_id' => $this->item->id, 'date' => $date, 'quantity' => $qty, 'supplier' => 'CV Sinar',
+        ]);
+    }
+
+    private function keluar(int $qty, string $date = '2026-12-10', ?string $key = null)
+    {
+        return $this->actingAs($this->petugas)->post('/transaksi/keluar', [
+            'idempotency_key' => $key ?? (string) Str::uuid(),
+            'item_id' => $this->item->id, 'date' => $date, 'quantity' => $qty, 'destination' => 'Toko depan',
+        ]);
+    }
+
+    private function stock(): int
+    {
+        return $this->item->fresh()->stock;
+    }
+
+    // 1. Stok tidak pernah minus & stok menipis terlihat
+
+    public function test_barang_keluar_melebihi_saldo_ditolak_dengan_pesan_jelas(): void
+    {
+        $this->masuk(10);
+
+        $this->from('/transaksi/keluar/baru')->keluar(11)
+            ->assertRedirect('/transaksi/keluar/baru')
+            ->assertSessionHasErrors(['quantity' => 'Stok Kertas A4 pada 10 Desember 2026 hanya 10 rim, tidak cukup untuk mengeluarkan 11 rim.']);
+
+        $this->assertSame(10, $this->stock());
+        $this->assertSame(1, StockMovement::count());
+
+        $this->keluar(10)->assertSessionHasNoErrors();
+        $this->assertSame(0, $this->stock());
+    }
+
+    public function test_barang_di_bawah_stok_minimum_tampil_di_halaman_utama(): void
+    {
+        $this->masuk(5);
+
+        $this->actingAs($this->petugas)->get('/')
+            ->assertOk()
+            ->assertSeeInOrder(['Kertas A4', 'Perlu dipesan']);
+    }
+
+    public function test_tanggal_di_masa_depan_ditolak(): void
+    {
+        $this->masuk(10, '2026-12-16')->assertSessionHasErrors('date');
+        $this->assertSame(0, StockMovement::count());
+    }
+
+    // 2. Riwayat bisa ditelusuri, transaksi tidak bisa diedit/dihapus, salah input dikoreksi
+
+    public function test_riwayat_mencatat_siapa_yang_menginput(): void
+    {
+        $this->masuk(10);
+
+        $movement = StockMovement::first();
+        $this->assertSame($this->petugas->id, $movement->user_id);
+
+        $this->actingAs($this->petugas)->get("/barang/{$this->item->id}?bulan=2026-12")
+            ->assertOk()->assertSee('Andi')->assertSee('CV Sinar');
+        $this->actingAs($this->petugas)->get('/riwayat')->assertOk()->assertSee('Andi');
+    }
+
+    public function test_transaksi_tersimpan_tidak_bisa_diubah_atau_dihapus(): void
+    {
+        $this->masuk(10);
+        $movement = StockMovement::first();
+
+        try {
+            $movement->update(['quantity' => 99]);
+            $this->fail('Update lewat model seharusnya ditolak.');
+        } catch (\LogicException) {
+        }
+
+        try {
+            DB::table('stock_movements')->where('id', $movement->id)->update(['quantity' => 99]);
+            $this->fail('Update langsung ke database seharusnya ditolak trigger.');
+        } catch (\Illuminate\Database\QueryException $e) {
+            $this->assertStringContainsString('tidak boleh diubah', $e->getMessage());
+        }
+
+        try {
+            DB::table('stock_movements')->where('id', $movement->id)->delete();
+            $this->fail('Hapus langsung ke database seharusnya ditolak trigger.');
+        } catch (\Illuminate\Database\QueryException) {
+        }
+
+        $this->assertSame(10, $movement->fresh()->quantity);
+    }
+
+    public function test_koreksi_membuat_transaksi_baru_dan_transaksi_asli_tetap(): void
+    {
+        $this->masuk(50);
+        $original = StockMovement::first();
+
+        $this->actingAs($this->petugas)->post("/transaksi/{$original->id}/koreksi", [
+            'idempotency_key' => (string) Str::uuid(), 'quantity' => 45, 'reason' => 'Salah ketik',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(45, $this->stock());
+        $this->assertSame(50, $original->fresh()->quantity);
+
+        $correction = StockMovement::whereNotNull('corrects_id')->sole();
+        $this->assertSame(-5, $correction->quantity);
+        $this->assertSame('2026-12-01', $correction->date->toDateString());
+        $this->assertStringContainsString('Salah ketik', $correction->note);
+
+        // Koreksi kedua dihitung dari jumlah yang berlaku (45), bukan dari 50.
+        $this->actingAs($this->petugas)->post("/transaksi/{$original->id}/koreksi", [
+            'idempotency_key' => (string) Str::uuid(), 'quantity' => 0, 'reason' => 'Salah pilih barang',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame(0, $this->stock());
+    }
+
+    public function test_koreksi_yang_membuat_stok_minus_ditolak(): void
+    {
+        $this->masuk(10);
+        $this->keluar(8);
+        $original = StockMovement::where('type', 'in')->first();
+
+        $this->actingAs($this->petugas)->post("/transaksi/{$original->id}/koreksi", [
+            'idempotency_key' => (string) Str::uuid(), 'quantity' => 5, 'reason' => 'Salah hitung',
+        ])->assertSessionHasErrors('quantity');
+
+        $this->assertSame(2, $this->stock());
+    }
+
+    public function test_tidak_ada_route_untuk_edit_atau_hapus_transaksi(): void
+    {
+        $this->masuk(10);
+        $id = StockMovement::first()->id;
+
+        $this->assertContains($this->actingAs($this->petugas)->put("/transaksi/{$id}", ['quantity' => 1])->status(), [404, 405]);
+        $this->assertContains($this->actingAs($this->petugas)->delete("/transaksi/{$id}")->status(), [404, 405]);
+        $this->assertSame(10, StockMovement::find($id)->quantity);
+    }
+
+    // 3. Rekap bulanan: saldo awal = saldo akhir bulan sebelumnya
+
+    public function test_rekap_bulanan_saldo_awal_sama_dengan_saldo_akhir_bulan_sebelumnya(): void
+    {
+        $this->masuk(100, '2026-10-05');
+        $this->keluar(30, '2026-10-31');
+        $this->masuk(20, '2026-11-01');
+        $this->keluar(15, '2026-11-30');
+        $this->keluar(5, '2026-12-01');
+
+        $report = app(\App\Services\StockReport::class);
+        $oct = $report->monthly(Carbon::parse('2026-10-01'))->first();
+        $nov = $report->monthly(Carbon::parse('2026-11-01'))->first();
+        $dec = $report->monthly(Carbon::parse('2026-12-01'))->first();
+
+        $this->assertSame([0, 100, 30, 70], [$oct->opening, $oct->in, $oct->out, $oct->closing]);
+        $this->assertSame([70, 20, 15, 75], [$nov->opening, $nov->in, $nov->out, $nov->closing]);
+        $this->assertSame([75, 0, 5, 70], [$dec->opening, $dec->in, $dec->out, $dec->closing]);
+        $this->assertSame($oct->closing, $nov->opening);
+        $this->assertSame($nov->closing, $dec->opening);
+        $this->assertSame($this->stock(), $dec->closing);
+
+        // Transaksi bertanggal mundur ikut menggeser saldo, dan sambungan antarbulan tetap benar.
+        $this->masuk(7, '2026-10-20');
+        $nov = $report->monthly(Carbon::parse('2026-11-01'))->first();
+        $oct = $report->monthly(Carbon::parse('2026-10-01'))->first();
+        $this->assertSame($oct->closing, $nov->opening);
+        $this->assertSame(77, $nov->opening);
+
+        $this->actingAs($this->petugas)->get('/rekap?bulan=2026-11')->assertOk()->assertSee('Kertas A4');
+        $csv = $this->actingAs($this->petugas)->get('/rekap/unduh?bulan=2026-11')->assertOk()->streamedContent();
+        $this->assertStringContainsString('KRT-A4;"Kertas A4";rim;77;20;15;0;82;5', $csv);
+    }
+
+    // 4. Tidak ada transaksi dobel
+
+    public function test_simpan_berkali_kali_dengan_formulir_yang_sama_hanya_tercatat_sekali(): void
+    {
+        $this->masuk(10);
+        $key = (string) Str::uuid();
+
+        $this->keluar(3, key: $key)->assertSessionHas('success');
+        $this->keluar(3, key: $key)->assertSessionHas('info', 'Transaksi ini sudah tersimpan sebelumnya, jadi tidak dicatat dua kali.');
+        $this->keluar(3, key: $key);
+
+        $this->assertSame(1, StockMovement::where('type', 'out')->count());
+        $this->assertSame(7, $this->stock());
+    }
+
+    public function test_koreksi_dan_opname_dikirim_ulang_juga_tidak_dobel(): void
+    {
+        $this->masuk(10);
+        $original = StockMovement::first();
+        $key = (string) Str::uuid();
+
+        foreach (range(1, 3) as $_) {
+            $this->actingAs($this->petugas)->post("/transaksi/{$original->id}/koreksi", [
+                'idempotency_key' => $key, 'quantity' => 8, 'reason' => 'Salah ketik',
+            ]);
+        }
+        $this->assertSame(1, StockMovement::whereNotNull('corrects_id')->count());
+        $this->assertSame(8, $this->stock());
+
+        $key = (string) Str::uuid();
+        foreach (range(1, 3) as $_) {
+            $this->actingAs($this->petugas)->post('/opname', [
+                'idempotency_key' => $key, 'counts' => [$this->item->id => 6],
+            ]);
+        }
+        $this->assertSame(1, StockMovement::where('type', 'opname')->count());
+        $this->assertSame(6, $this->stock());
+    }
+
+    public function test_key_milik_petugas_lain_tidak_bisa_dipakai(): void
+    {
+        $this->masuk(10);
+        $key = (string) Str::uuid();
+        $this->keluar(3, key: $key);
+
+        $other = User::factory()->create();
+        $this->actingAs($other)->post('/transaksi/keluar', [
+            'idempotency_key' => $key, 'item_id' => $this->item->id, 'date' => '2026-12-10', 'quantity' => 3, 'destination' => 'X',
+        ])->assertSessionHasErrors('quantity');
+    }
+
+    // Masalah lanjutan
+
+    public function test_transaksi_tanggal_mundur_tidak_boleh_membuat_saldo_masa_lalu_minus(): void
+    {
+        $this->masuk(10, '2026-12-01');
+        $this->keluar(8, '2026-12-10');
+
+        // Tanggal 5 saldo masih 10, tapi kalau keluar 5 di tanggal 5, saldo tanggal 10 jadi -3.
+        $this->from('/transaksi/keluar/baru')->keluar(5, '2026-12-05')
+            ->assertSessionHasErrors(['quantity' => 'Stok Kertas A4 cukup pada 05 Desember 2026, tetapi transaksi ini akan membuat saldo pada 10 Desember 2026 menjadi minus (-3 rim), karena sudah ada barang keluar tercatat setelah tanggal tersebut.']);
+
+        $this->keluar(2, '2026-12-05')->assertSessionHasNoErrors();
+        $this->assertSame(0, $this->stock());
+
+        // Sebelum barang pertama masuk, stoknya 0.
+        $this->masuk(5, '2026-12-12');
+        $this->keluar(1, '2026-11-30')->assertSessionHasErrors('quantity');
+    }
+
+    public function test_stock_opname_membuat_penyesuaian_sebesar_selisih(): void
+    {
+        $this->masuk(20);
+        $other = Item::create(['code' => 'PLP', 'name' => 'Pulpen', 'unit' => 'pak', 'min_stock' => 1]);
+
+        $this->actingAs($this->petugas)->post('/opname', [
+            'idempotency_key' => (string) Str::uuid(),
+            'counts' => [$this->item->id => 17, $other->id => ''],
+        ])->assertSessionHas('success');
+
+        $adjustment = StockMovement::where('type', 'opname')->sole();
+        $this->assertSame(-3, $adjustment->quantity);
+        $this->assertSame('2026-12-15', $adjustment->date->toDateString());
+        $this->assertSame(17, $this->stock());
+        $this->assertSame(0, $other->fresh()->stock); // dikosongkan = tidak diubah, tidak ada transaksi
+        $this->assertSame(0, $other->movements()->count());
+
+        $dec = app(\App\Services\StockReport::class)->monthly(Carbon::parse('2026-12-01'))->firstWhere('item.id', $this->item->id);
+        $this->assertSame(-3, $dec->adjustment);
+        $this->assertSame(17, $dec->closing);
+    }
+
+    public function test_dua_permintaan_keluar_bergantian_untuk_stok_terakhir_hanya_satu_berhasil(): void
+    {
+        // Simulasi urutan yang terjadi saat dua petugas menyimpan bersamaan: keduanya membuka formulir
+        // ketika stok masih 1. Penguncian membuat yang kedua melihat stok terbaru dan ditolak.
+        // (Uji proses paralel sungguhan ada di tests/concurrency/race.sh.)
+        $this->masuk(1);
+        $ledger = app(StockLedger::class);
+        $item = $this->item->fresh();
+        $data = ['date' => '2026-12-10', 'quantity' => 1, 'destination' => 'Toko'];
+
+        $ledger->record('out', $item, $data, $this->petugas, (string) Str::uuid());
+
+        $this->expectException(\App\Exceptions\StockException::class);
+        $ledger->record('out', $item, $data, User::factory()->create(), (string) Str::uuid());
+    }
+
+    // Akses
+
+    public function test_petugas_tidak_bisa_membuka_halaman_pemilik(): void
+    {
+        $this->actingAs($this->petugas)->get('/barang')->assertForbidden();
+        $this->actingAs($this->petugas)->get('/petugas')->assertForbidden();
+    }
+
+    public function test_akun_nonaktif_tidak_bisa_masuk(): void
+    {
+        $user = User::factory()->create(['email' => 'x@test', 'password' => 'rahasia123', 'is_active' => false]);
+
+        $this->post('/login', ['email' => 'x@test', 'password' => 'rahasia123'])->assertSessionHasErrors('email');
+        $this->assertGuest();
+    }
+
+    public function test_semua_halaman_bisa_dibuka_pemilik(): void
+    {
+        $this->masuk(10);
+        $owner = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $id = StockMovement::first()->id;
+
+        foreach (['/', '/transaksi/masuk/baru', '/transaksi/keluar/baru', '/riwayat', "/transaksi/{$id}/koreksi",
+            '/opname', '/rekap', "/barang/{$this->item->id}", '/barang', '/barang/baru',
+            "/barang/{$this->item->id}/ubah", '/petugas', '/petugas/baru', "/petugas/{$owner->id}/ubah"] as $url) {
+            $this->actingAs($owner)->get($url)->assertOk();
+        }
+    }
+
+    public function test_pemilik_menambah_barang_dengan_stok_awal(): void
+    {
+        $owner = User::factory()->create(['role' => User::ROLE_ADMIN]);
+
+        $this->actingAs($owner)->post('/barang', [
+            'code' => 'lem-01', 'name' => 'Lem', 'unit' => 'pcs', 'min_stock' => 2, 'initial_stock' => 12,
+        ])->assertSessionHasNoErrors();
+
+        $item = Item::where('code', 'LEM-01')->sole();
+        $this->assertSame(12, $item->stock);
+        $this->assertSame(12, (int) $item->movements()->sum('quantity'));
+    }
+}
