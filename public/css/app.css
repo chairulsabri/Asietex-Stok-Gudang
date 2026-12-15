@@ -327,6 +327,36 @@ input[readonly] { background: #f1f5f9; }
 .filters > div { min-width: 160px; }
 .filters label { font-size: .84rem; }
 
+/* Dropdown barang yang bisa dicari */
+.combo { position: relative; }
+.combo-native { position: absolute !important; width: 1px !important; height: 1px !important; opacity: 0; pointer-events: none; }
+.combo-input { padding-right: 2.4rem !important; }
+.combo-caret {
+    position: absolute; right: .85rem; top: 50%; width: 9px; height: 9px; margin-top: -7px;
+    border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted);
+    transform: rotate(45deg); pointer-events: none; transition: transform .15s;
+}
+.combo.open .combo-caret { transform: rotate(-135deg); margin-top: -2px; }
+.combo.searching .combo-caret {
+    width: 14px; height: 14px; margin-top: -7px; border: 2px solid var(--blue-100); border-top-color: var(--blue-600);
+    border-radius: 50%; animation: combo-spin .6s linear infinite;
+}
+@keyframes combo-spin { to { transform: rotate(360deg); } }
+.combo-list {
+    position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 6px);
+    max-height: 320px; overflow-y: auto; margin: 0; padding: .35rem; list-style: none;
+    background: #fff; border: 1px solid var(--border); border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, .14);
+}
+.combo-list [role=option] {
+    display: flex; align-items: center; justify-content: space-between; gap: .75rem;
+    padding: .55rem .7rem; border-radius: 8px; cursor: pointer;
+}
+.combo-list [role=option].active { background: var(--blue-50); }
+.combo-list [role=option][aria-selected=true] .combo-label { font-weight: 600; color: var(--blue-700); }
+.combo-list mark { background: #fde68a; color: inherit; border-radius: 3px; padding: 0 1px; }
+.combo-empty { padding: .7rem; color: var(--muted); }
+
 /* Pesan */
 .alert {
     display: flex; gap: .6rem; align-items: flex-start;

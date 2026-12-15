@@ -20,7 +20,7 @@
 
         <div>
             <label for="item_id">Barang</label>
-            <select id="item_id" name="item_id" required data-item-select="#stock-info" @class(['is-invalid' => $errors->has('item_id')])>
+            <select id="item_id" name="item_id" required data-searchable data-item-select="#stock-info" @class(['is-invalid' => $errors->has('item_id')])>
                 <option value="">— Pilih barang —</option>
                 @foreach ($items as $item)
                     <option value="{{ $item->id }}" data-stock="{{ $item->stock }}" data-min="{{ $item->min_stock }}" data-unit="{{ $item->unit }}"
