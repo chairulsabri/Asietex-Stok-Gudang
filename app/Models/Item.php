@@ -1,0 +1,45 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Item extends Model
+{
+    use HasFactory;
+
+    // `stock` sengaja tidak fillable: hanya StockLedger yang boleh mengubahnya.
+    protected $fillable = ['code', 'name', 'unit', 'min_stock'];
+
+    protected function casts(): array
+    {
+        return [
+            'min_stock' => 'integer',
+            'stock' => 'integer',
+        ];
+    }
+
+    public function movements(): HasMany
+    {
+        return $this->hasMany(StockMovement::class);
+    }
+
+    /** Stok sudah mencapai atau di bawah batas minimum: saatnya pesan ulang. */
+    public function isLow(): bool
+    {
+        return $this->stock <= $this->min_stock;
+    }
+
+    public function scopeLow(Builder $query): void
+    {
+        $query->whereColumn('stock', '<=', 'min_stock');
+    }
+
+    public function label(): string
+    {
+        return "{$this->code} — {$this->name}";
+    }
+}
