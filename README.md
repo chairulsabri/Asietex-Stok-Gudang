@@ -2,6 +2,8 @@
 
 Aplikasi pencatatan stok gudang untuk toko alat tulis Pak Hendra (Kasus C). Saldo stok selalu bisa dipercaya dan bisa ditelusuri: setiap angka berasal dari transaksi yang tercatat lengkap dengan nama petugasnya, dan transaksi tidak bisa diubah atau dihapus.
 
+Panduan pengguna untuk pemilik dan petugas (dengan screenshot): [docs/Panduan-Pengguna-Stok-Gudang.docx](docs/Panduan-Pengguna-Stok-Gudang.docx), juga tersedia dalam versi [PDF](docs/Panduan-Pengguna-Stok-Gudang.pdf).
+
 ## 1. Cara Menjalankan
 
 - **Tech stack dan versi:**
