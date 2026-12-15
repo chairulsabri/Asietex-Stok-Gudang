@@ -74,7 +74,7 @@ Kenapa memilih kasus ini: masalah Pak Hendra pada dasarnya soal **kepercayaan pa
 | Data barang | Hanya pemilik yang menambah/mengubah barang. Kode barang tidak bisa diubah. Barang yang sudah punya transaksi tidak bisa dihapus. Saat menambah barang, bisa langsung diisi "stok awal" untuk memindahkan saldo dari Excel. | Kode adalah kunci penelusuran. Stok awal dicatat sebagai transaksi juga, sehingga asal-usulnya tetap terlihat. |
 | Akun petugas | Tidak bisa dihapus, hanya dinonaktifkan. Akun nonaktif langsung keluar walaupun sesinya masih terbuka. | Nama pencatat di riwayat harus tetap ada. |
 | Database | SQLite sebagai bawaan. | Penguji cukup punya PHP. SQLite cukup untuk satu gudang dengan beberapa petugas, dan penguncian sudah diuji dengan proses paralel. |
-| Tampilan | Server-rendered (Blade), CSS sendiri, sedikit JavaScript. Bisa dipakai di HP. | Petugas gudang mungkin mencatat dari HP. Tanpa build step, aplikasi lebih mudah dijalankan dan dirawat. |
+| Tampilan | Dashboard bertema biru dengan sidebar yang bisa dibuka-tutup (di layar lebar menyusut jadi ikon dan diingat browser; di HP menjadi laci menu). Server-rendered (Blade), CSS sendiri, sedikit JavaScript, ikon SVG inline, logo PT. Asietex Sinar Indopratama. | Petugas gudang mungkin mencatat dari HP. Tanpa build step, aplikasi lebih mudah dijalankan dan dirawat. |
 
 ## 4. Yang Belum Selesai
 
