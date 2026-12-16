@@ -248,6 +248,25 @@ class StockTest extends TestCase
         $this->assertStringNotContainsString('Pulpen', $csv);
     }
 
+    public function test_pemilik_melihat_transaksi_terakhir_semua_petugas_petugas_hanya_miliknya(): void
+    {
+        $this->masuk(10);
+        $this->keluar(2);
+        $budi = User::factory()->create(['name' => 'Budi Santoso']);
+        $this->actingAs($budi)->post('/transaksi/keluar', [
+            'idempotency_key' => (string) Str::uuid(), 'item_id' => $this->item->id, 'date' => '2026-12-10', 'quantity' => 1, 'destination' => 'X',
+        ])->assertSessionHas('success');
+        $owner = User::factory()->create(['role' => User::ROLE_ADMIN, 'name' => 'Pak Pemilik']);
+
+        $this->actingAs($owner)->get('/transaksi/keluar/baru')->assertOk()
+            ->assertSee('Barang Keluar terakhir dari semua petugas')->assertSee('Dicatat oleh')
+            ->assertSee('Andi')->assertSee('Budi Santoso');
+
+        $this->actingAs($budi)->get('/transaksi/keluar/baru')->assertOk()
+            ->assertSee('Barang Keluar terakhir yang Anda catat')->assertDontSee('Dicatat oleh')
+            ->assertSee('Budi Santoso')->assertDontSee('Andi');
+    }
+
     public function test_tanggal_di_masa_depan_ditolak(): void
     {
         $this->masuk(10, '2026-12-16')->assertSessionHasErrors('date');

@@ -19,8 +19,16 @@
 </div>
 
 <div class="card">
-    <h2>{{ $label }} terakhir yang Anda catat</h2>
-    <p class="muted small">Kalau sinyal sempat putus, cek di sini dulu sebelum mencatat ulang.</p>
+    @if ($showAll)
+        <h2>{{ $label }} terakhir dari semua petugas</h2>
+        <p class="muted small">
+            10 transaksi terakhir, yang terbaru di atas.
+            <a href="{{ route('movements.index', ['type' => $isIn ? 'in' : 'out']) }}">Lihat semua di Riwayat</a>.
+        </p>
+    @else
+        <h2>{{ $label }} terakhir yang Anda catat</h2>
+        <p class="muted small">Kalau sinyal sempat putus, cek di sini dulu sebelum mencatat ulang.</p>
+    @endif
     @if ($recent->isEmpty())
         <p class="muted">Belum ada.</p>
     @else
@@ -29,6 +37,7 @@
                 <thead>
                 <tr>
                     <th>Dicatat</th>
+                    @if ($showAll)<th>Dicatat oleh</th>@endif
                     <th>Tanggal</th>
                     <th>Barang</th>
                     <th class="num">Jumlah</th>
@@ -41,6 +50,7 @@
                 @foreach ($recent as $movement)
                     <tr @class(['row-correction' => $movement->isCorrection()])>
                         <td class="nowrap small">{{ $movement->created_at->translatedFormat('d M H:i') }}</td>
+                        @if ($showAll)<td class="nowrap">{{ $movement->user->name }}</td>@endif
                         <td class="nowrap">{{ $movement->date->translatedFormat('d M Y') }}</td>
                         <td>
                             <a href="{{ route('items.show', $movement->item) }}">{{ $movement->item->name }}</a>

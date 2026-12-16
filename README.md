@@ -45,7 +45,7 @@ Panduan pengguna untuk pemilik dan petugas (dengan screenshot): [docs/Panduan-Pe
 
   Menjalankan automated test:
   ```bash
-  php artisan test                   # 33 test: aturan stok, koreksi, opname, rekap, anti dobel, data master, lupa kata sandi, hak akses
+  php artisan test                   # 34 test: aturan stok, koreksi, opname, rekap, anti dobel, data master, lupa kata sandi, hak akses
   bash tests/concurrency/race.sh     # uji rebutan stok dengan 10 proses PHP yang berjalan bersamaan
   ```
   Keduanya memakai SQLite. Untuk menjalankannya di MySQL, siapkan database uji kosong (isinya akan dihapus), misalnya `stok-gudang-test`:

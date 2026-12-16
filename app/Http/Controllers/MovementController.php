@@ -23,6 +23,8 @@ class MovementController extends Controller
     public function create(Request $request, string $type)
     {
         $movementType = self::TYPES[$type];
+        // Pemilik mengawasi semua petugas; petugas cukup melihat catatannya sendiri.
+        $showAll = $request->user()->isAdmin();
 
         return view('movements.create', [
             'type' => $type,
@@ -34,8 +36,10 @@ class MovementController extends Controller
             // Supplier/tujuan dari data master. Hanya yang aktif yang boleh dipilih.
             'parties' => ($movementType === StockMovement::TYPE_IN ? Supplier::class : Destination::class)::active()->orderBy('name')->pluck('name'),
             // Supaya petugas bisa memastikan transaksinya sudah masuk saat sinyal putus.
-            'recent' => StockMovement::with('item')->where('user_id', $request->user()->id)
-                ->where('type', $movementType)->latest('id')->limit(10)->get(),
+            'recent' => StockMovement::with(['item', 'user'])
+                ->when(! $showAll, fn ($q) => $q->where('user_id', $request->user()->id))
+                ->where('type', $movementType)->latest('created_at')->latest('id')->limit(10)->get(),
+            'showAll' => $showAll,
         ]);
     }
 
