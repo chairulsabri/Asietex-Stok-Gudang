@@ -30,6 +30,13 @@ Panduan pengguna untuk pemilik dan petugas (dengan screenshot): [docs/Panduan-Pe
   `composer setup` menjalankan `composer install`, membuat `.env`, membuat `APP_KEY`, membuat file `database/database.sqlite`, lalu menjalankan `php artisan migrate:fresh --seed`. Seeder mengisi 4 akun, 15 barang ATK, dan contoh transaksi 3 bulan terakhir.
 
   Untuk mengosongkan dan mengisi ulang data contoh kapan saja: `php artisan migrate:fresh --seed`
+
+  **Alternatif untuk MySQL: import dump.** File [database/dump/stok-gudang.sql](database/dump/stok-gudang.sql) berisi salinan database MySQL beserta transaksi contoh tambahan (struktur, data, dan trigger penolak ubah/hapus transaksi). Tabel teknis (sesi, cache, antrian, token reset kata sandi) hanya disertakan strukturnya, tanpa isi. Akun di dalamnya sama dengan bagian 2.
+  ```bash
+  mysql -u root -p -e "CREATE DATABASE \`stok-gudang\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+  mysql -u root -p --default-character-set=utf8mb4 stok-gudang < database/dump/stok-gudang.sql
+  ```
+  Lalu isi `.env` dengan `DB_CONNECTION=mysql` dan `DB_DATABASE=stok-gudang`. Jangan jalankan `migrate:fresh` setelah import, karena perintah itu mengosongkan database. Dump ini adalah potret saat dibuat; transaksi yang dicatat sesudahnya tidak ikut sampai dump dibuat ulang.
 - **Cara menjalankan aplikasi:**
   ```bash
   php artisan serve
